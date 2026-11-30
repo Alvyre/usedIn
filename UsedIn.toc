@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: UsedIn
+## Notes: Indique dans quelles recettes d'artisanat un composant est utilisé.
+## Notes-frFR: Indique dans quelles recettes d'artisanat un composant est utilisé.
+## Author: Romain
+## Version: 0.1.0
+## SavedVariables: UsedInDB
+## SavedVariablesPerCharacter: UsedInCharDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+
+Locale.lua
+Data.lua
+Core.lua
+Tooltip.lua
+UI.lua
+Options.lua
