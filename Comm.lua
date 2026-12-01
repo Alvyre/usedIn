@@ -4,14 +4,15 @@ local L = ns.L
 -- Profession sharing with the guild and friends, through addon messages.
 --
 -- What is sent: class, faction, level of each profession, learned recipes and
--- locked items of the active character. Nothing is sent when both sharing
--- options are unchecked (both are on by default).
+-- wished items of the active character. Locked items stay private: never sent.
+-- Nothing is sent when both sharing options are unchecked (both are on by default).
 --
 -- Protocol (prefix "UsedIn", fields separated by ";", numbers in base 36):
 --   Q                        profile request
 --   H;seq;class;faction;profs      profile start (profs = "id:level,...")
 --   R;seq;recipes            learned recipes (several messages if needed)
---   K;seq;items              locked items
+--   W;seq;items              wished items (UsedIn 0.3.4+)
+--   K;seq;items              locked items, sent by 0.3.3 and older: ignored
 --   E;seq                    profile end
 --
 -- Flow, inspired by Attune (guild poll at login, whispered replies, one message at
@@ -21,7 +22,7 @@ local L = ns.L
 --                 online friend (character or Battle.net);
 --   Q received -> whispered reply with our profile; if it's a friend without a
 --                 recent profile, send them a Q back to get theirs;
---   change     -> profession learned, recipes saved or lock changed: profile sent
+--   change     -> profession learned, recipes saved or wish changed: profile sent
 --                 again one minute later (changes are batched).
 --
 -- Limits: the game throttles addon messages (at most one message per second is
@@ -40,7 +41,7 @@ local SYNC_COOLDOWN = 300     -- manual sync: once every 5 min (same as REPLY_CO
 -- Limits on what other players can make us store or send (forged or huge messages).
 local MAX_QUEUE = 300         -- messages waiting to be sent
 local MAX_REMOTE = 1000       -- shared profiles kept
-local MAX_LOCKED = 1000       -- locked items per profile
+local MAX_WISHED = 1000       -- wished items per profile
 local MAX_ALTS = 50           -- other characters per Battle.net friend
 local FACTIONS = { Alliance = true, Horde = true, Neutral = true }
 
@@ -140,7 +141,7 @@ local function SendProfile(dest)
         if r and r.recipeID then table.insert(learned, r.recipeID) end
     end
     Chunked("R", seq, learned, dest)
-    Chunked("K", seq, ns.CharLockedItems(c), dest)
+    Chunked("W", seq, ns.CharWishedItems(c), dest)
     -- Battle.net friends only: our other characters ("Name/CLASS"), so the friend can
     -- list all of them under "Friends". Never sent to the guild.
     if dest.bn then
@@ -431,7 +432,7 @@ local function OnMessage(text, channel, rawSender, bn)
         end
     elseif kind == "H" and f[3] == PROTOCOL then
         local p = { seq = f[2], class = CleanClass(f[4]), faction = FACTIONS[f[5]] and f[5] or nil,
-            profs = {}, learned = {}, locked = {}, alts = {}, nLocked = 0,
+            profs = {}, learned = {}, wished = {}, alts = {}, nWished = 0,
             -- Only Battle.net needs the name the player gives: elsewhere the game gives it.
             self = bn and CleanName(f[7]) or nil }
         for pair in string.gmatch(f[6] or "", "[^,]+") do
@@ -442,7 +443,7 @@ local function OnMessage(text, channel, rawSender, bn)
             end
         end
         pending[sender] = p
-    elseif kind == "R" or kind == "K" then
+    elseif kind == "R" or kind == "W" then
         local p = pending[sender]
         if not p or p.seq ~= f[2] then return end
         if kind == "R" then
@@ -451,9 +452,9 @@ local function OnMessage(text, channel, rawSender, bn)
                 return r and r.key, true
             end)
         else
-            DecodeList(f[3], p.locked, function(id)
-                if not ValidID(id) or p.locked[id] or p.nLocked >= MAX_LOCKED then return nil end
-                p.nLocked = p.nLocked + 1
+            DecodeList(f[3], p.wished, function(id)
+                if not ValidID(id) or p.wished[id] or p.nWished >= MAX_WISHED then return nil end
+                p.nWished = p.nWished + 1
                 return id, true
             end)
         end
@@ -505,7 +506,7 @@ local function OnMessage(text, channel, rawSender, bn)
             name = name,
             fullName = key,
             class = p.class, faction = p.faction,
-            profs = p.profs, learned = p.learned, locked = p.locked,
+            profs = p.profs, learned = p.learned, wished = p.wished,
             -- A guildmate who is also a friend stays under "Guild", whatever the channel.
             source = (channel == "GUILD" or IsGuildmate(key) or IsGuildmate(rawSender) or (old and old.source == "guild"
                 and time() - (old.time or 0) < MAX_AGE)) and "guild" or "friend",
@@ -532,7 +533,7 @@ local function MergeFirstNames()
             if long then
                 if p.friend then long.friend = true end
                 if (p.time or 0) > (long.time or 0) then
-                    long.profs, long.learned, long.locked, long.time = p.profs, p.learned, p.locked, p.time
+                    long.profs, long.learned, long.wished, long.time = p.profs, p.learned, p.wished, p.time
                 end
                 remote[key] = nil
                 if BnetChars()[key] then BnetChars()[key] = nil; BnetChars()[longKey] = true end
@@ -550,6 +551,8 @@ local function Prune()
         if p.time and now - p.time <= MAX_AGE then
             local norm, name = NormalizeSender(key)
             local other = merged[norm]
+            -- Locks received from 0.3.3 and older: private now, not kept.
+            p.locked = nil
             p.fullName, p.name = norm, name
             if not CleanName(name) or name:match("^bn%d+$") then
                 -- Nameless entry (Battle.net without a character name) or bad name: dropped.
@@ -620,7 +623,7 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
     end
 end)
 
--- Send again after a profession or lock change, batched over one minute.
+-- Send again after a profession or wish change, batched over one minute.
 local resendPending = false
 function ns.QueueProfileBroadcast()
     local s = UsedInDB.settings

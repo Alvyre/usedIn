@@ -123,23 +123,28 @@ end
 
 -- Why this item is useful to this recipient, or nil.
 -- Second result: true if we don't know yet whether the character knows the recipe.
--- Third result: true if the recipient locked this reagent (it wants it).
+-- Third result: true if the recipient wished this item (it asked for it).
+-- Locks are private and never count here.
 local function Reason(itemID, recipient)
+    local wishes = recipient.profile.wished
+    local wanted = wishes and wishes[itemID] and true or false
     local taught = RecipeTaughtBy(itemID)
-    if taught then return RecipeReason(taught, recipient.profile) end
-    -- Reagent locked by this character: it wants it (own characters and shared profiles alike).
-    -- Other locked items (weapons, armor...) are only kept safe, never offered.
-    local locks = recipient.profile.locked
-    local wanted = locks and locks[itemID] and ns.byReagent[itemID] and true or false
-    local recipes = ns.SkillUpRecipes(itemID, recipient.profile)
-    if #recipes > 0 then
-        return ns.ProfessionText(recipes[1], recipient.profile), false, wanted
+    if taught then
+        local text, unsure = RecipeReason(taught, recipient.profile)
+        if text then return text, unsure, wanted end
+    else
+        -- Reagents any vendor sells (vials, threads, spices...) are only offered when wished.
+        local bought = ns.VendorItems and ns.VendorItems[itemID]
+        local recipes = (wanted or not bought) and ns.SkillUpRecipes(itemID, recipient.profile) or {}
+        if #recipes > 0 then
+            return ns.ProfessionText(recipes[1], recipient.profile), false, wanted
+        end
     end
     if wanted then
-        -- The subtitle already says who wants it: show what the reagent is used for.
-        local r = ns.byReagent[itemID][1]
+        -- The subtitle already says who wants it: show what the item is used for, if anything.
+        local r = ns.byReagent[itemID] and ns.byReagent[itemID][1]
         local prof = r and r.prof and ns.ProfessionName(r.prof)
-        return prof or string.format(L.MAIL_WANTED, recipient.name), false, true
+        return prof or L.MAIL_WISHED_ITEM, false, true
     end
 end
 
@@ -152,10 +157,10 @@ function ns.MailDebug()
     for key, c in pairs(UsedInDB.chars) do
         if c ~= me then
             local realm = RealmOf(key, myRealm)
-            local locks = {}
-            for itemID in pairs(c.locked or {}) do
+            local wishes = {}
+            for itemID in pairs(c.wished or {}) do
                 local _, link = C_Item.GetItemInfo(itemID)
-                table.insert(locks, link or tostring(itemID))
+                table.insert(wishes, link or tostring(itemID))
             end
             local status
             if c.faction ~= myFaction then
@@ -166,7 +171,7 @@ function ns.MailDebug()
                 status = L.MAIL_DEBUG_OK
             end
             print(string.format("- %s (%s, %s) : %s. %s", c.name or key, tostring(c.faction), realm, status,
-                string.format(L.MAIL_DEBUG_LOCKS, #locks > 0 and table.concat(locks, ", ") or "-")))
+                string.format(L.MAIL_DEBUG_WISHES, #wishes > 0 and table.concat(wishes, ", ") or "-")))
         end
     end
 end
@@ -215,7 +220,7 @@ local function Suggestions()
         local sa, sb = SOURCE_ORDER[a.recipient.source], SOURCE_ORDER[b.recipient.source]
         if sa ~= sb then return sa < sb end
         if a.recipient.name ~= b.recipient.name then return a.recipient.name < b.recipient.name end
-        -- Under each character: the reagents it asked for (locked) first.
+        -- Under each character: the items it asked for (wished) first.
         if (a.wanted or false) ~= (b.wanted or false) then return a.wanted end
         return a.itemID < b.itemID
     end)
@@ -224,7 +229,7 @@ end
 
 -- Same suggestions for the /usedin window, away from the mailbox. kind: "own" (my
 -- characters) or "shared" (guild and friends). One entry per character and item, with
--- the stacks added up. Same order as the mail panel.
+-- the stacks added up. Same order as the mail panel (wished items first).
 function ns.SendSuggestions(kind)
     local out, byKey = {}, {}
     for _, e in ipairs(Suggestions()) do

@@ -6,7 +6,7 @@
 ## Notes-esES: Muestra en qué recetas de profesión se usa un objeto.
 ## Notes-esMX: Muestra en qué recetas de profesión se usa un objeto.
 ## Author: Romain
-## Version: 0.3.3
+## Version: 0.3.4
 ## SavedVariables: UsedInDB
 ## SavedVariablesPerCharacter: UsedInCharDB
 ## IconTexture: Interface\Icons\INV_Scroll_03
@@ -20,11 +20,13 @@ Locales\Npcs_esMX.lua
 Data.lua
 Sources.lua
 Npcs.lua
+VendorItems.lua
 Core.lua
 Learn.lua
 Tooltip.lua
 Bags.lua
 Protect.lua
+Wishes.lua
 Comm.lua
 Mail.lua
 Home.lua

@@ -2,7 +2,7 @@ local _, ns = ...
 local L = ns.L
 
 -- Home screen of the /usedin window, when nothing is searched: how to search,
--- bag reagents, the character's professions, locked items and tips.
+-- bag reagents, the character's professions, locked and wished items, and tips.
 
 local ICON = 32
 local GAP = 4
@@ -112,9 +112,23 @@ function ns.CreateHome(win)
     home.lockHint:SetJustifyH("LEFT")
     home.lockHint:SetText(L.HOME_LOCKED_HINT)
 
-    -- Tips.
+    -- Wished items, under the locked ones.
+    home.wishTitle = Title(home, "")
+    home.wishTitle:SetPoint("TOPLEFT", home.lockHint, "BOTTOMLEFT", 0, -14)
+    home.wishIcons = {}
+    for i = 1, MAX_LOCK_ICONS do
+        local b = IconButton(home)
+        b:SetPoint("TOPLEFT", home.wishTitle, "BOTTOMLEFT", (i - 1) * (ICON + GAP), -8)
+        home.wishIcons[i] = b
+    end
+    home.wishHint = home:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    home.wishHint:SetWidth(half)
+    home.wishHint:SetJustifyH("LEFT")
+
+    -- Tips: left column, below the wished items (the right column is the tallest).
     local tipsTitle = Title(home, L.HOME_TIPS)
-    tipsTitle:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -16)
+    tipsTitle:SetPoint("LEFT", profsTitle, "LEFT")
+    tipsTitle:SetPoint("TOP", home.wishHint, "BOTTOM", 0, -16)
     previous = tipsTitle
     for i, text in ipairs({ L.HOME_TIP1, L.HOME_TIP2, L.HOME_TIP3 }) do
         local fs = Small(home)
@@ -213,6 +227,23 @@ function ns.RefreshHome()
         home.lockHint:SetPoint("TOPLEFT", home.lockTitle, "BOTTOMLEFT", 0, -8 - ICON - 6)
     else
         home.lockHint:SetPoint("TOPLEFT", home.lockTitle, "BOTTOMLEFT", 0, -8)
+    end
+
+    local wished = ns.WishedItems()
+    home.wishTitle:SetText(string.format(L.HOME_WISHED, #wished))
+    for i, b in ipairs(home.wishIcons) do
+        local id = wished[i]
+        if id then SetIcon(b, id, nil, false) else b:Hide(); b.itemID = nil end
+    end
+    local s = UsedInDB.settings
+    home.wishHint:SetText(s.wishClick and ns.ModifierLabel
+        and string.format(L.HOME_WISHED_HINT, ns.ModifierLabel(s.wishModifier or "ALT-SHIFT"))
+        or L.HOME_WISHED_HINT_STAR)
+    home.wishHint:ClearAllPoints()
+    if #wished > 0 then
+        home.wishHint:SetPoint("TOPLEFT", home.wishTitle, "BOTTOMLEFT", 0, -8 - ICON - 6)
+    else
+        home.wishHint:SetPoint("TOPLEFT", home.wishTitle, "BOTTOMLEFT", 0, -8)
     end
 end
 

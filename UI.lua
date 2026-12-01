@@ -163,6 +163,9 @@ local function UpdateDetails(itemID)
     if ns.IsLocked(itemID) then
         line1 = string.format("%s  |cffe8c35a%s|r", line1, L.DETAIL_LOCKED)
     end
+    if ns.IsWished(itemID) then
+        line1 = string.format("%s  |cffffd100%s|r", line1, L.DETAIL_WISHED)
+    end
     win.details.line1:SetText(line1)
     win.details.line2:SetText(string.format(L.DETAIL_STATS, #all, known, #ns.SkillUpRecipes(itemID)))
 
@@ -183,7 +186,7 @@ local function UpdateDetails(itemID)
     win.details.line4:SetText(#useful > 0 and string.format(L.DETAIL_USEFUL, table.concat(useful, ", ")) or "")
 end
 
--- History for the "Back" button: shown item, locked list or current search
+-- History for the "Back" button: shown item, locked or wished list, or current search
 -- (empty text = home screen).
 local history, restoring = {}, false
 
@@ -195,7 +198,7 @@ local function PushState()
     if restoring or not win then return end
     table.insert(history, {
         item = win.currentItem,
-        locks = win.showingLocks,
+        list = win.showingList,
         text = win.search:GetText(),
     })
     if #history > 30 then table.remove(history, 1) end
@@ -238,15 +241,15 @@ function ns.ShowItem(itemID)
     ns.UpdateLockButton()
 end
 
--- List of locked reagents (click: see its recipes).
-function ns.ShowLockedList()
-    if win and not win.showingLocks then PushState() end
+-- List of locked or wished items (click: see its recipes). kind: "locks" or "wishes".
+local function ShowItemList(kind)
+    if win and win.showingList ~= kind then PushState() end
     ns.ShowWindow()
     SetTab("search")
     win.currentItem = nil
     win.search:SetText("")
-    local list = ns.LockedItems()
-    SetHeader(nil, string.format(L.LOCKED_LIST, #list))
+    local list = kind == "wishes" and ns.WishedItems() or ns.LockedItems()
+    SetHeader(nil, string.format(kind == "wishes" and L.WISHED_LIST or L.LOCKED_LIST, #list))
     local entries = {}
     for _, itemID in ipairs(list) do
         local name, link = C_Item.GetItemInfo(itemID)
@@ -258,21 +261,31 @@ function ns.ShowLockedList()
             right = string.format(L.RECIPES, #ns.GetRecipesFor(itemID, win.filters)),
         })
     end
-    SetRows(entries, "locks")
-    win.showingLocks = true
+    SetRows(entries, kind)
+    win.showingList = kind
     ShowHome(false)
     ApplyLayout(false)
     ns.UpdateLockButton()
 end
 
+function ns.ShowLockedList() ShowItemList("locks") end
+function ns.ShowWishedList() ShowItemList("wishes") end
+
+-- Updates the lock and wish buttons for the shown item (or the lists).
 function ns.UpdateLockButton()
     if not win then return end
     if win.currentItem then
-        win.showingLocks = false
+        win.showingList = nil
         win.lockButton:SetText(ns.IsLocked(win.currentItem) and L.UNLOCK or L.LOCK)
+        win.wishButton:SetText(ns.IsWished(win.currentItem) and L.UNWISH or L.WISH)
     else
         win.lockButton:SetText(string.format(L.LOCKED_BUTTON, #ns.LockedItems()))
+        win.wishButton:SetText(string.format(L.WISHED_BUTTON, #ns.WishedItems()))
     end
+    -- Longer labels ("Remove wish" in some languages): the button grows to fit.
+    local fs = win.wishButton:GetFontString()
+    local textWidth = fs and fs:GetStringWidth() or 0
+    win.wishButton:SetWidth(math.max(100, math.min(170, textWidth + 24)))
 end
 
 -- Search by name or link.
@@ -283,7 +296,7 @@ local function Search(text)
         return
     end
     win.currentItem = nil
-    win.showingLocks = false
+    win.showingList = nil
     local found = ns.FindReagentsByName(text)
     if #found == 1 then
         ns.ShowItem(found[1])
@@ -314,10 +327,10 @@ end
 
 -- Remove the shown item and go back to the home screen.
 local function ClearItem()
-    if not (win.currentItem or win.showingLocks or win.search:GetText() ~= "") then return end
+    if not (win.currentItem or win.showingList or win.search:GetText() ~= "") then return end
     PushState()
     win.currentItem = nil
-    win.showingLocks = false
+    win.showingList = nil
     win.search:SetText("")
     Search("")
 end
@@ -329,11 +342,11 @@ local function GoBack()
     if state.item then
         win.search:SetText(state.text or "")
         ns.ShowItem(state.item)
-    elseif state.locks then
-        ns.ShowLockedList()
+    elseif state.list then
+        ShowItemList(state.list)
     else
         win.currentItem = nil
-        win.showingLocks = false
+        win.showingList = nil
         win.search:SetText(state.text or "")
         Search(state.text or "")
     end
@@ -608,7 +621,7 @@ function ns.RefreshSendView()
     if not (win and win:IsShown() and win.send and win.send:IsShown()) then return end
     local send, kind = win.send, win.tab
     send.title:SetText(kind == "own" and L.SEND_OWN_TITLE or L.SEND_SHARED_TITLE)
-    send.sub:SetText(L.SEND_HINT)
+    send.sub:SetText(kind == "own" and L.SEND_HINT or L.SEND_SHARED_HINT)
     local list = ns.SendSuggestions and ns.SendSuggestions(kind) or {}
 
     local groups, byKey = {}, {}
@@ -770,10 +783,29 @@ local function CreateWindow()
     lockButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     win.lockButton = lockButton
 
+    -- Wish button: add the shown item to the wishes (or remove it), or open the wish list.
+    local wishButton = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    wishButton:SetSize(120, 22)
+    wishButton:SetPoint("RIGHT", lockButton, "LEFT", -6, 0)
+    wishButton:SetScript("OnClick", function()
+        if win.currentItem then
+            ns.ToggleWished(win.currentItem)
+        else
+            ns.ShowWishedList()
+        end
+    end)
+    wishButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L.WISH_HELP, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    wishButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    win.wishButton = wishButton
+
     -- "Back" button: returns to the previous screen (item, list or home).
     local back = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     back:SetSize(90, 22)
-    back:SetPoint("RIGHT", lockButton, "LEFT", -6, 0)
+    back:SetPoint("RIGHT", wishButton, "LEFT", -6, 0)
     back:SetText(L.BACK)
     back:SetScript("OnClick", GoBack)
     back:Disable()
@@ -897,7 +929,7 @@ local function CreateWindow()
     win:HookScript("OnHide", function() SetTab("search") end)
 
     -- Widgets of the search tab that stay put (the others follow the screen shown).
-    win.searchWidgets = { slot, lockButton, back, search, win.header }
+    win.searchWidgets = { slot, lockButton, wishButton, back, search, win.header }
     CreateSendView()
     CreateTabs()
 
@@ -970,12 +1002,12 @@ function ns.RefreshWindow()
     RefreshContent()
 end
 
--- Redraws what the window shows (current item, locked list or search).
+-- Redraws what the window shows (current item, locked or wished list, or search).
 RefreshContent = function()
     if win.currentItem then
         ns.ShowItem(win.currentItem)
-    elseif win.showingLocks then
-        ns.ShowLockedList()
+    elseif win.showingList then
+        ShowItemList(win.showingList)
     else
         Search(win.search:GetText())
     end

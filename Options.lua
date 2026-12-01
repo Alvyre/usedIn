@@ -3,7 +3,7 @@ local L = ns.L
 
 local category
 
--- Key combinations offered for the lock shortcut. Ctrl-click opens the dressing room
+-- Key combinations offered for the lock and wish shortcuts. Ctrl-click opens the dressing room
 -- and Shift-click is used for links and splitting stacks.
 local MODIFIERS = { "ALT", "CTRL", "SHIFT", "ALT-CTRL", "ALT-SHIFT", "CTRL-SHIFT" }
 local MODIFIER_CONFLICTS = { CTRL = L.CONFLICT_DRESSUP, SHIFT = L.CONFLICT_LINK }
@@ -15,6 +15,8 @@ local function ModifierLabel(mod)
     return string.format("%s+%s", table.concat(parts, "+"), L.CLICK)
 end
 
+ns.ModifierLabel = ModifierLabel
+
 local function AddCheckbox(cat, key, label, desc, onChange)
     local setting = Settings.RegisterAddOnSetting(cat, string.format("UsedIn_%s", key), key,
         UsedInDB.settings, Settings.VarType.Boolean, label, UsedInDB.settings[key])
@@ -23,6 +25,33 @@ local function AddCheckbox(cat, key, label, desc, onChange)
         if onChange then onChange() end
     end)
     return Settings.CreateCheckbox(cat, setting, desc)
+end
+
+-- Bag shortcut (checkbox) + key choice (dropdown under it). otherKey: the setting of
+-- the other shortcut, to warn when both use the same keys.
+local function AddShortcut(cat, clickKey, modKey, otherKey, label, desc, keyLabel, keyDesc)
+    local click = AddCheckbox(cat, clickKey, label, desc)
+    local modSetting = Settings.RegisterAddOnSetting(cat, string.format("UsedIn_%s", modKey), modKey,
+        UsedInDB.settings, Settings.VarType.String, keyLabel, UsedInDB.settings[modKey])
+    modSetting:SetValueChangedCallback(function(_, value)
+        local conflict = MODIFIER_CONFLICTS[value]
+        if value == UsedInDB.settings[otherKey] then conflict = L.CONFLICT_SAME end
+        if conflict then print(string.format(L.LOCK_KEY_CONFLICT, ModifierLabel(value), conflict)) end
+    end)
+    local function GetModifierOptions()
+        local container = Settings.CreateControlTextContainer()
+        for _, mod in ipairs(MODIFIERS) do
+            local text = ModifierLabel(mod)
+            if MODIFIER_CONFLICTS[mod] then text = string.format("%s (%s)", text, L.LOCK_KEY_WARN) end
+            container:Add(mod, text)
+        end
+        return container:GetData()
+    end
+    local createDropdown = Settings.CreateDropdown or Settings.CreateDropDown
+    local modInit = createDropdown(cat, modSetting, GetModifierOptions, keyDesc)
+    if modInit and click and modInit.SetParentInitializer then
+        modInit:SetParentInitializer(click, function() return UsedInDB.settings[clickKey] end)
+    end
 end
 
 -- Re-checks which options are greyed out in the open settings panel.
@@ -163,28 +192,12 @@ function ns.InitOptions()
         AddCheckbox(cat, "lockAuction", L.OPT_LOCK_AUCTION, L.OPT_LOCK_AUCTION_DESC)
         AddCheckbox(cat, "lockTrade", L.OPT_LOCK_TRADE, L.OPT_LOCK_TRADE_DESC)
 
-        -- Lock shortcut in bags + key choice.
-        local lockClick = AddCheckbox(cat, "lockClick", L.OPT_LOCK_CLICK, L.OPT_LOCK_CLICK_DESC)
-        local modSetting = Settings.RegisterAddOnSetting(cat, "UsedIn_lockModifier", "lockModifier",
-            UsedInDB.settings, Settings.VarType.String, L.OPT_LOCK_KEY, UsedInDB.settings.lockModifier)
-        modSetting:SetValueChangedCallback(function(_, value)
-            local conflict = MODIFIER_CONFLICTS[value]
-            if conflict then print(string.format(L.LOCK_KEY_CONFLICT, ModifierLabel(value), conflict)) end
-        end)
-        local function GetModifierOptions()
-            local container = Settings.CreateControlTextContainer()
-            for _, mod in ipairs(MODIFIERS) do
-                local label = ModifierLabel(mod)
-                if MODIFIER_CONFLICTS[mod] then label = string.format("%s (%s)", label, L.LOCK_KEY_WARN) end
-                container:Add(mod, label)
-            end
-            return container:GetData()
-        end
-        local createDropdown = Settings.CreateDropdown or Settings.CreateDropDown
-        local modInit = createDropdown(cat, modSetting, GetModifierOptions, L.OPT_LOCK_KEY_DESC)
-        if modInit and lockClick and modInit.SetParentInitializer then
-            modInit:SetParentInitializer(lockClick, function() return UsedInDB.settings.lockClick end)
-        end
+        AddShortcut(cat, "lockClick", "lockModifier", "wishModifier",
+            L.OPT_LOCK_CLICK, L.OPT_LOCK_CLICK_DESC, L.OPT_LOCK_KEY, L.OPT_LOCK_KEY_DESC)
+
+        Section(L.OPT_SECTION_WISHES)
+        AddShortcut(cat, "wishClick", "wishModifier", "lockModifier",
+            L.OPT_WISH_CLICK, L.OPT_WISH_CLICK_DESC, L.OPT_WISH_KEY, L.OPT_WISH_KEY_DESC)
 
         Section(L.OPT_SECTION_MAIL)
         AddCheckbox(cat, "mailPanel", L.OPT_MAIL, L.OPT_MAIL_DESC)

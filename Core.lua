@@ -18,6 +18,8 @@ local DEFAULTS = {
     lockTrade = true,
     lockClick = true,
     lockModifier = "ALT",
+    wishClick = true,
+    wishModifier = "ALT-SHIFT",
     knownFirst = true,
     mailPanel = true,
     shareGuild = true,
@@ -499,6 +501,11 @@ SlashCmdList.USEDIN = function(msg)
     elseif msg:match("^lock ") or msg:match("^unlock ") then
         local itemID = ns.ItemIDFromText(msg) or tonumber(msg:match("%d+$") or "")
         if itemID then ns.SetLocked(itemID, msg:match("^lock ") ~= nil) end
+    elseif msg == "wishes" or msg == "souhaits" then
+        ns.ShowWishedList()
+    elseif msg:match("^wish ") or msg:match("^unwish ") then
+        local itemID = ns.ItemIDFromText(msg) or tonumber(msg:match("%d+$") or "")
+        if itemID then ns.SetWished(itemID, msg:match("^wish ") ~= nil) end
     elseif msg == "mail" or msg == "courrier" then
         ns.MailDebug()
     elseif msg == "profs" or msg == "metiers" or msg == "métiers" then

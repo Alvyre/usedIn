@@ -50,6 +50,41 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.4",
+        enUS = {
+            "New: wished items. Add an item you want from the search window ("Wish for it" button) or from your bags (Alt+Shift-click, can be changed in the settings). A star shows on its slot.",
+            "/usedin home screen: new \"Wished by this character\" block, under the locked items.",
+            "Your other characters, your guild and your friends see your wishes: the mail panel and the window's tabs offer them these items first, as \"Wished by\".",
+            "Locks are now private: UsedIn no longer sends them to anyone, and the mail panel ignores them.",
+            "\"Could be useful\" no longer lists reagents that NPC vendors sell (vials, threads, dyes, spices...), unless someone wished for them. Recipes sold by vendors still show.",
+            "Settings: new \"Wished items\" section for the shortcut. The bag preview shows a single slot.",
+        },
+        frFR = {
+            "Nouveau : les objets souhaités. Ajoutez un objet que vous voulez depuis la fenêtre de recherche (bouton « Souhaiter ») ou depuis vos sacs (Maj+Alt+clic, modifiable dans les paramètres). Une étoile s'affiche sur sa case.",
+            "Accueil de /usedin : nouveau bloc « Souhaités par ce perso », sous les verrouillés.",
+            "Vos autres persos, votre guilde et vos amis voient vos souhaits : le panneau du courrier et les onglets de la fenêtre leur proposent ces objets en premier, en « Souhaité par ».",
+            "Les verrous deviennent privés : UsedIn ne les envoie plus à personne, et le panneau du courrier les ignore.",
+            "« Peut lui servir » ne liste plus les composants vendus par les PNJ (fioles, fils, teintures, épices...), sauf si quelqu'un les souhaite. Les recettes vendues par un PNJ restent proposées.",
+            "Paramètres : nouvelle section « Objets souhaités » pour le raccourci. L'aperçu des sacs montre une seule case.",
+        },
+        deDE = {
+            "Neu: Wunschgegenstände. Füge einen Gegenstand, den du willst, im Suchfenster (Schaltfläche „Wünschen“) oder in deinen Taschen hinzu (Alt+Umschalt+Klick, in den Einstellungen änderbar). Ein Stern erscheint auf dem Platz.",
+            "Startseite von /usedin: neuer Block „Wünsche dieses Charakters“ unter den gesperrten Gegenständen.",
+            "Deine anderen Charaktere, deine Gilde und deine Freunde sehen deine Wünsche: Das Post-Fenster und die Reiter des Fensters schlagen ihnen diese Gegenstände zuerst vor, als „Gewünscht von“.",
+            "Sperren sind jetzt privat: UsedIn sendet sie an niemanden mehr, und das Post-Fenster ignoriert sie.",
+            "„Könnte nützen“ zeigt keine Reagenzien mehr, die NSC-Händler verkaufen (Phiolen, Fäden, Farben, Gewürze...), außer jemand wünscht sie sich. Von Händlern verkaufte Rezepte erscheinen weiterhin.",
+            "Einstellungen: neuer Abschnitt „Wunschgegenstände“ für das Kürzel. Die Taschenvorschau zeigt nur noch einen Platz.",
+        },
+        esES = {
+            "Nuevo: objetos deseados. Añade un objeto que quieras desde la ventana de búsqueda (botón «Desear») o desde tus bolsas (Alt+Mayús+clic, se puede cambiar en los ajustes). Una estrella aparece en su casilla.",
+            "Inicio de /usedin: nuevo bloque «Deseados por este personaje», debajo de los bloqueados.",
+            "Tus otros personajes, tu hermandad y tus amigos ven tus deseos: el panel del correo y las pestañas de la ventana les proponen estos objetos primero, como «Deseado por».",
+            "Los bloqueos ahora son privados: UsedIn ya no los envía a nadie, y el panel del correo los ignora.",
+            "«Le puede servir» ya no muestra componentes que venden los PNJ (viales, hilos, tintes, especias...), salvo si alguien los desea. Las recetas vendidas por PNJ siguen apareciendo.",
+            "Ajustes: nueva sección «Objetos deseados» para el atajo. La vista previa de las bolsas muestra una sola casilla.",
+        },
+    },
+    {
         version = "0.3.3",
         enUS = {
             "/usedin window: tabs on the right. \"My characters\" and \"Guild and friends\" list the reagents in your bags useful to them, even away from the mailbox.",

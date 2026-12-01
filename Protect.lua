@@ -12,8 +12,8 @@ local DELETE_POPUPS = {
 
 -- Locks ------------------------------------------------------------------------
 
--- Each character has its own locks: they protect the item on that character only,
--- and the mail panel offers the item to that character from the others.
+-- Each character has its own locks: they protect the item on that character only.
+-- Locks are private: never shared and never used by the mail panel (see Wishes.lua).
 local function MyLocks()
     local me = ns.CurrentChar()
     me.locked = me.locked or {}
@@ -27,7 +27,6 @@ end
 function ns.SetLocked(itemID, locked)
     if not itemID then return end
     MyLocks()[itemID] = locked and true or nil
-    ns.QueueProfileBroadcast()
     local _, link = C_Item.GetItemInfo(itemID)
     print(string.format(locked and L.LOCKED_MSG or L.UNLOCKED_MSG, link or string.format("item:%d", itemID)))
     ns.RefreshWindow()

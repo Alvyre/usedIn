@@ -1,7 +1,8 @@
 local _, ns = ...
 
 -- Gold gear in the top-right corner of bag items used by at least one recipe
--- (following the "my professions" and "learned recipes" filters).
+-- (following the "my professions" and "learned recipes" filters), padlock on
+-- locked items and star on wished items.
 
 -- The game's borderless gear, tinted gold, with a black shadow to stay readable.
 local MARKER_TEXTURE = "Interface\\WorldMap\\Gear_64Grey"
@@ -21,9 +22,12 @@ local function IsUsed(itemID)
     return used
 end
 
--- Draws the padlock, gold frame and gear on a bag slot (also used by the preview in
--- the settings).
-function ns.DecorateSlot(button, locked, showGear, showGlow)
+-- The raid target star: present in every client and easy to spot.
+local STAR_TEXTURE = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1"
+
+-- Draws the padlock, star, gold frame and gear on a bag slot (also used by the
+-- preview in the settings).
+function ns.DecorateSlot(button, locked, showGear, showGlow, wished)
     -- Padlock on locked items (always shown).
     if locked and not button.usedInLock then
         local lock = button:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -34,6 +38,18 @@ function ns.DecorateSlot(button, locked, showGear, showGlow)
     end
     if button.usedInLock then
         button.usedInLock:SetShown(locked and true or false)
+    end
+
+    -- Star on wished items, in the bottom-left corner (the count is bottom-right).
+    if wished and not button.usedInStar then
+        local star = button:CreateTexture(nil, "OVERLAY", nil, 7)
+        star:SetTexture(STAR_TEXTURE)
+        star:SetSize(14, 14)
+        star:SetPoint("BOTTOMLEFT", 1, 1)
+        button.usedInStar = star
+    end
+    if button.usedInStar then
+        button.usedInStar:SetShown(wished and true or false)
     end
 
     -- Glowing gold frame around the slot.
@@ -78,7 +94,8 @@ end
 local function UpdateButton(button, itemID)
     local settings = UsedInDB and UsedInDB.settings
     local used = settings and (settings.bagMarker or settings.bagGlow) and itemID and IsUsed(itemID)
-    ns.DecorateSlot(button, itemID and ns.IsLocked(itemID), used and settings.bagMarker, used and settings.bagGlow)
+    ns.DecorateSlot(button, itemID and ns.IsLocked(itemID), used and settings.bagMarker, used and settings.bagGlow,
+        itemID and ns.IsWished(itemID))
 end
 
 local function ButtonItemID(button)
@@ -88,7 +105,7 @@ local function ButtonItemID(button)
     return C_Container.GetContainerItemID(bag, slot)
 end
 
--- Lock shortcut: modifier chosen in the settings + left-click.
+-- Lock and wish shortcuts: modifier chosen in the settings + left-click.
 local function ModifierMatches(modifier)
     local alt, ctrl, shift = IsAltKeyDown(), IsControlKeyDown(), IsShiftKeyDown()
     return alt == (modifier:find("ALT") ~= nil)
@@ -98,13 +115,20 @@ end
 
 local function OnItemClick(button, mouse)
     local s = UsedInDB and UsedInDB.settings
-    if not (s and s.lockClick) or mouse ~= "LeftButton" then return end
-    if not ModifierMatches(s.lockModifier or "ALT") then return end
+    if not s or mouse ~= "LeftButton" then return end
+    -- The lock wins when both shortcuts use the same keys.
+    local action
+    if s.lockClick and ModifierMatches(s.lockModifier or "ALT") then
+        action = ns.ToggleLocked
+    elseif s.wishClick and ModifierMatches(s.wishModifier or "ALT-SHIFT") then
+        action = ns.ToggleWished
+    end
+    if not action then return end
     local ok, itemID = pcall(ButtonItemID, button)
     if ok and itemID then
         -- Some shortcuts pick the item up: put it back.
         if GetCursorInfo() == "item" then ClearCursor() end
-        ns.ToggleLocked(itemID)
+        action(itemID)
     end
 end
 
