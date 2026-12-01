@@ -12,7 +12,8 @@ local SOURCE_ORDER = { own = 1, guild = 2, friend = 3 }
 local TABS = { "all", "own", "guild", "friend" }
 
 local panel, tab            -- expanded panel, tab of the folded panel
-local headers, items = {}, {}
+local headers, items, subs = {}, {}, {}
+local SUB_HEIGHT = 16
 local active = false        -- the mail window is open
 
 local function UI() return UsedInDB.mailUI end
@@ -28,8 +29,8 @@ end
 -- Realms that can receive mail from here: mine and its connected realms
 -- (a normal realm is never connected to a PvP realm).
 local function MailableRealms()
-    local mine = GetNormalizedRealmName and GetNormalizedRealmName() or ""
-    local realms = { [mine] = true }
+    local mine = ns.MyRealm()
+    local realms = { [mine] = true, [""] = true }
     if GetAutoCompleteRealms then
         for _, realm in ipairs(GetAutoCompleteRealms() or {}) do
             realms[(realm:gsub("[%s%-]", ""))] = true
@@ -64,10 +65,13 @@ local function Recipients()
     for fullName, p in pairs(UsedInDB.remote) do
         local key, short = ns.NormalizeSender(fullName)
         local other = remote[key]
-        if not seen[key] and short ~= "" and (not other or (p.time or 0) > (other.p.time or 0)) then
-            remote[key] = { p = p, short = short, guild = p.source == "guild" or (other and other.guild) }
-        elseif other and p.source == "guild" then
-            other.guild = true
+        -- "bn47": Battle.net profile without a character name (older versions): never shown.
+        if not seen[key] and short ~= "" and not short:match("^bn%d+$") and (not other or (p.time or 0) > (other.p.time or 0)) then
+            remote[key] = { p = p, short = short, guild = p.source == "guild" or (other and other.guild),
+                friend = p.friend or (other and other.friend) }
+        elseif other then
+            other.guild = other.guild or p.source == "guild"
+            other.friend = other.friend or p.friend
         end
     end
     for key, e in pairs(remote) do
@@ -75,8 +79,11 @@ local function Recipients()
         local realm = RealmOf(key, myRealm)
         if p.faction == myFaction and realms[realm] then
             local name = realm == myRealm and e.short or key
+            local guild = e.guild or ns.IsGuildmate(key)
+            -- Guild wins in "All"; a guildmate who is also a friend shows in both tabs.
             table.insert(list, { profile = p, name = name, class = p.class, remote = p,
-                source = e.guild and "guild" or "friend" })
+                source = guild and "guild" or "friend",
+                alsoFriend = guild and (e.friend or ns.IsFriend(key)) or nil })
         end
     end
     return list
@@ -116,18 +123,23 @@ end
 
 -- Why this item is useful to this recipient, or nil.
 -- Second result: true if we don't know yet whether the character knows the recipe.
+-- Third result: true if the recipient locked this reagent (it wants it).
 local function Reason(itemID, recipient)
     local taught = RecipeTaughtBy(itemID)
     if taught then return RecipeReason(taught, recipient.profile) end
-    local recipes = ns.SkillUpRecipes(itemID, recipient.profile)
-    if #recipes > 0 then
-        return ns.ProfessionText(recipes[1], recipient.profile)
-    end
     -- Reagent locked by this character: it wants it (own characters and shared profiles alike).
     -- Other locked items (weapons, armor...) are only kept safe, never offered.
     local locks = recipient.profile.locked
-    if locks and locks[itemID] and ns.byReagent[itemID] then
-        return string.format(L.MAIL_WANTED, recipient.name)
+    local wanted = locks and locks[itemID] and ns.byReagent[itemID] and true or false
+    local recipes = ns.SkillUpRecipes(itemID, recipient.profile)
+    if #recipes > 0 then
+        return ns.ProfessionText(recipes[1], recipient.profile), false, wanted
+    end
+    if wanted then
+        -- The subtitle already says who wants it: show what the reagent is used for.
+        local r = ns.byReagent[itemID][1]
+        local prof = r and r.prof and ns.ProfessionName(r.prof)
+        return prof or string.format(L.MAIL_WANTED, recipient.name), false, true
     end
 end
 
@@ -187,11 +199,12 @@ local function Suggestions()
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.itemID and not IsBound(bag, slot) then
                 for _, recipient in ipairs(recipients) do
-                    local reason, unsure = Reason(info.itemID, recipient)
+                    local reason, unsure, wanted = Reason(info.itemID, recipient)
                     if reason then
                         table.insert(list, {
                             bag = bag, slot = slot, itemID = info.itemID, count = info.stackCount or 1,
                             link = info.hyperlink, recipient = recipient, reason = reason, unsure = unsure,
+                            wanted = wanted,
                         })
                     end
                 end
@@ -202,6 +215,8 @@ local function Suggestions()
         local sa, sb = SOURCE_ORDER[a.recipient.source], SOURCE_ORDER[b.recipient.source]
         if sa ~= sb then return sa < sb end
         if a.recipient.name ~= b.recipient.name then return a.recipient.name < b.recipient.name end
+        -- Under each character: the reagents it asked for (locked) first.
+        if (a.wanted or false) ~= (b.wanted or false) then return a.wanted end
         return a.itemID < b.itemID
     end)
     return list
@@ -267,6 +282,15 @@ local function GetHeader(i)
     end)
     headers[i] = h
     return h
+end
+
+-- Small title above the "wanted" and "could be useful" parts of a character's items.
+local function GetSub(i)
+    if subs[i] then return subs[i] end
+    local fs = panel.content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetJustifyH("LEFT")
+    subs[i] = fs
+    return fs
 end
 
 local function GetItem(i)
@@ -453,7 +477,8 @@ local function Layout(list)
         local source = e.recipient.source
         counts.all = counts.all + 1
         counts[source] = (counts[source] or 0) + 1
-        if current == "all" or current == source then
+        if e.recipient.alsoFriend then counts.friend = (counts.friend or 0) + 1 end
+        if current == "all" or current == source or (current == "friend" and e.recipient.alsoFriend) then
             local key = string.format("%s:%s", source, e.recipient.name)
             local g = byKey[key]
             if not g then
@@ -466,7 +491,7 @@ local function Layout(list)
     end
     UpdateTabs(counts)
 
-    local y, nh, ni = 0, 0, 0
+    local y, nh, ni, ns_ = 0, 0, 0, 0
     for _, g in ipairs(groups) do
         nh = nh + 1
         local h = GetHeader(nh)
@@ -477,13 +502,27 @@ local function Layout(list)
         h:SetPoint("RIGHT", panel.content, "RIGHT")
         h.toggle:SetTexture(isFolded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
         h.name:SetText(ClassColored(g.recipient.name, g.recipient.class))
-        h.tag:SetText(TAG_LABELS[g.recipient.source]())
+        -- The tag is only useful in the "All" tab: other tabs already filter by it.
+        h.tag:SetText(current == "all" and TAG_LABELS[g.recipient.source]() or "")
         h.count:SetText(#g.entries)
         h:Show()
         y = y + HEADER_HEIGHT
         if not isFolded then
+            local hasWanted, lastKind = g.entries[1] and g.entries[1].wanted, nil
             for _, e in ipairs(g.entries) do
                 if ni >= MAX_ITEMS then break end
+                -- Subtitles only when the character asked for something.
+                local kind = e.wanted and "wanted" or "useful"
+                if hasWanted and kind ~= lastKind then
+                    lastKind = kind
+                    ns_ = ns_ + 1
+                    local fs = GetSub(ns_)
+                    fs:ClearAllPoints()
+                    fs:SetPoint("TOPLEFT", 20, -y - 3)
+                    fs:SetText(kind == "wanted" and string.format(L.MAIL_SUB_WANTED, g.recipient.name) or L.MAIL_SUB_USEFUL)
+                    fs:Show()
+                    y = y + SUB_HEIGHT
+                end
                 ni = ni + 1
                 local row = GetItem(ni)
                 row.entry = e
@@ -501,6 +540,7 @@ local function Layout(list)
     end
     for i = nh + 1, #headers do headers[i]:Hide() end
     for i = ni + 1, #items do items[i]:Hide(); items[i].entry = nil end
+    for i = ns_ + 1, #subs do subs[i]:Hide() end
     panel.content:SetHeight(math.max(1, y))
     panel.empty:SetShown(#groups == 0)
     return counts.all

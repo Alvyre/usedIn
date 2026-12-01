@@ -50,6 +50,33 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.2",
+        enUS = {
+            "Mailbox panel: names no longer end with \"-\", nameless entries are gone, and a guildmate who is also a Battle.net friend shows once.",
+            "Mailbox panel: the guild is checked with the guild roster, so every guild member is listed under \"Guild\". A guild member who is also a friend shows once in \"All\", and in both the \"Guild\" and \"Friends\" tabs.",
+            "Mailbox panel: under each character, the reagents it asked for (\"Wanted by\") come first, then those that could be useful.",
+            "Battle.net friends: also found when the game reports them without a character name or WoW version (seen on Forever).",
+        },
+        frFR = {
+            "Boîte aux lettres : les noms ne finissent plus par « - », les entrées sans nom ont disparu, et un membre de guilde qui est aussi ami Battle.net n'apparaît qu'une fois.",
+            "Boîte aux lettres : la guilde est vérifiée avec la liste des membres, donc chaque membre de la guilde est classé « Guilde ». Un membre de la guilde qui est aussi ami apparaît une fois dans « Tous », et dans les onglets « Guilde » et « Amis ».",
+            "Boîte aux lettres : sous chaque perso, les composants qu'il cherche (« Cherché par ») passent en premier, puis ceux qui peuvent lui servir.",
+            "Amis Battle.net : aussi trouvés quand le jeu ne donne ni nom de perso ni version de WoW (vu sur Forever).",
+        },
+        deDE = {
+            "Briefkasten: Namen enden nicht mehr mit „-“, Einträge ohne Namen sind weg, und ein Gildenmitglied, das auch Battle.net-Freund ist, erscheint nur einmal.",
+            "Briefkasten: Die Gilde wird über die Mitgliederliste geprüft, jedes Gildenmitglied steht unter „Gilde“. Ein Gildenmitglied, das auch Freund ist, erscheint einmal unter „Alle“ und in den Reitern „Gilde“ und „Freunde“.",
+            "Briefkasten: Unter jedem Charakter stehen zuerst die gesuchten Reagenzien („Gesucht von“), dann die, die nützen könnten.",
+            "Battle.net-Freunde: werden auch gefunden, wenn das Spiel weder Charaktername noch WoW-Version liefert (auf Forever gesehen).",
+        },
+        esES = {
+            "Buzón: los nombres ya no terminan en «-», desaparecen las entradas sin nombre y un miembro de la hermandad que también es amigo de Battle.net aparece una sola vez.",
+            "Buzón: la hermandad se comprueba con la lista de miembros, así que cada miembro aparece en «Hermandad». Un miembro que también es amigo aparece una vez en «Todos» y en las pestañas «Hermandad» y «Amigos».",
+            "Buzón: bajo cada personaje aparecen primero los componentes que busca («Buscado por») y luego los que le pueden servir.",
+            "Amigos de Battle.net: también se detectan cuando el juego no da nombre de personaje ni versión de WoW (visto en Forever).",
+        },
+    },
+    {
         version = "0.3.1",
         enUS = {
             "Mailbox panel: a friend who is also in your guild shows only once.",

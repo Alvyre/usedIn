@@ -84,6 +84,14 @@ end
 
 -- Characters -------------------------------------------------------------------
 
+-- Realm name without spaces or hyphens. GetNormalizedRealmName() can return nil or ""
+-- on Forever (seen in game), so fall back on GetRealmName().
+function ns.MyRealm()
+    local realm = GetNormalizedRealmName and GetNormalizedRealmName()
+    if not realm or realm == "" then realm = GetRealmName and GetRealmName() or "" end
+    return (realm:gsub("[%s%-]", ""))
+end
+
 local function CharKey()
     local name, realm = UnitFullName("player")
     realm = realm or GetNormalizedRealmName() or ""

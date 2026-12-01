@@ -102,7 +102,12 @@ local function SendProfile(dest)
             table.insert(profs, string.format("%s:%s", Encode(skillLine), Encode(rank)))
         end
     end
-    Queue(string.format("H;%s;%s;%s;%s;%s", seq, PROTOCOL, c.class or "", c.faction or "", table.concat(profs, ",")), dest)
+    -- Last field: our own "Name-Realm". Battle.net messages don't always give the
+    -- character name, and older versions ignore extra fields.
+    local realm = ns.MyRealm()
+    local self = realm ~= "" and string.format("%s-%s", UnitName("player") or "", realm) or (UnitName("player") or "")
+    Queue(string.format("H;%s;%s;%s;%s;%s;%s", seq, PROTOCOL, c.class or "", c.faction or "",
+        table.concat(profs, ","), self), dest)
 
     local learned = {}
     for key in pairs(c.learned) do
@@ -115,6 +120,7 @@ local function SendProfile(dest)
 end
 
 local function IsSecret(v) return issecretvalue and issecretvalue(v) end
+
 
 -- Online friends: characters on the friends list, and Battle.net friends playing Forever.
 -- Returns a table full name -> destination.
@@ -130,38 +136,81 @@ local function OnlineFriends()
     end
     if BNGetNumFriends and C_BattleNet and C_BattleNet.GetFriendAccountInfo then
         for i = 1, (BNGetNumFriends() or 0) do
-            local account = C_BattleNet.GetFriendAccountInfo(i)
-            local g = account and account.gameAccountInfo
-            if g and g.isOnline and g.clientProgram == (BNET_CLIENT_WOW or "WoW")
-                and (not WOW_PROJECT_ID or g.wowProjectID == WOW_PROJECT_ID)
-                and g.characterName and g.gameAccountID then
-                local full = g.realmName and g.realmName ~= "" and string.format("%s-%s", g.characterName, g.realmName) or g.characterName
-                list[full] = { bn = g.gameAccountID }
+            -- A friend can be online in several clients (Battle.net app, WoW...): look at
+            -- every game account, not only the main one.
+            local games = {}
+            local n = C_BattleNet.GetFriendNumGameAccounts and C_BattleNet.GetFriendNumGameAccounts(i) or 0
+            for j = 1, n do table.insert(games, C_BattleNet.GetFriendGameAccountInfo(i, j)) end
+            if n == 0 then
+                local account = C_BattleNet.GetFriendAccountInfo(i)
+                table.insert(games, account and account.gameAccountInfo)
+            end
+            for _, g in ipairs(games) do
+                -- Forever can report a friend in game with wowProjectID 0 (seen in game):
+                -- accept 0 and nil too, a message to another WoW version just gets no answer.
+                local project = g and g.wowProjectID
+                if g and g.isOnline and g.clientProgram == (BNET_CLIENT_WOW or "WoW") and g.gameAccountID
+                    and (not WOW_PROJECT_ID or not project or project == 0 or project == WOW_PROJECT_ID) then
+                    local full
+                    if not g.characterName or g.characterName == "" then
+                        -- Forever often hides the character name: one key per game account.
+                        full = string.format("bn%d", g.gameAccountID)
+                    else
+                        full = g.realmName and g.realmName ~= "" and string.format("%s-%s", g.characterName, g.realmName) or g.characterName
+                    end
+                    list[full] = { bn = g.gameAccountID }
+                end
             end
         end
     end
     return list
 end
 
+-- Characters known to be on a Battle.net friend's account (normalized name -> true).
+-- Forever's Battle.net API often gives no character name, so they are learned from
+-- the profiles those friends send.
+local function BnetChars()
+    UsedInDB.bnChars = UsedInDB.bnChars or {}
+    return UsedInDB.bnChars
+end
+
 local function IsFriend(name)
+    if BnetChars()[(ns.NormalizeSender(name))] then return true end
     if not (C_FriendList and C_FriendList.GetFriendInfo) then return false end
     return C_FriendList.GetFriendInfo(Ambiguate(name, "none")) ~= nil
 end
+ns.IsFriend = IsFriend
+
+-- Guild members by normalized "Name-Realm". UnitIsInMyGuild() only knows players
+-- nearby or in the group, so the guild roster is the reference.
+local roster = {}
+local function UpdateRoster()
+    wipe(roster)
+    if not (IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo) then return end
+    for i = 1, GetNumGuildMembers() do
+        local name = GetGuildRosterInfo(i)
+        if type(name) == "string" and not IsSecret(name) then roster[(ns.NormalizeSender(name))] = true end
+    end
+end
 
 local function IsGuildmate(name)
-    return IsInGuild() and UnitIsInMyGuild and UnitIsInMyGuild(Ambiguate(name, "none")) or false
+    if not IsInGuild() then return false end
+    if roster[(ns.NormalizeSender(name))] then return true end
+    return UnitIsInMyGuild and UnitIsInMyGuild(Ambiguate(name, "none")) or false
 end
+ns.IsGuildmate = IsGuildmate
 
 local known = {}   -- friends already greeted this session
 local users = {}   -- friends we got a message from (they run UsedIn): name -> destination
 
 -- A friend just logged in: greet them with a Q.
--- A friend in the guild already gets everything through the guild.
+-- A friend in the guild already gets everything through the guild. Battle.net friends
+-- are asked anyway: their answer is how we learn which guild members are friends.
 local function GreetNewFriends()
     local s = UsedInDB.settings
     if not s.shareFriends or IsInInstance() then return end
     for full, dest in pairs(OnlineFriends()) do
-        if not known[full] and not (s.shareGuild and IsGuildmate(full)) then
+        if not known[full] and (dest.bn or not (s.shareGuild and IsGuildmate(full))) then
             known[full] = true
             Queue("Q", dest)
         end
@@ -186,7 +235,7 @@ function ns.BroadcastProfile(initial)
             GreetNewFriends()
         else
             for full, dest in pairs(users) do
-                if not (s.shareGuild and IsGuildmate(full)) then SendProfile(dest) end
+                if (dest.bn or not (s.shareGuild and IsGuildmate(full))) then SendProfile(dest) end
             end
         end
     end
@@ -235,18 +284,34 @@ end
 -- "Name-Realm" with the realm in normalized form (no spaces or hyphens), so the same
 -- player gets the same key from the guild, a whisper or Battle.net. Character names
 -- have no hyphen (Forever names can have a space: "First Last").
+-- A missing realm ("Name" or "Name-") means the player's own realm. Forever can have
+-- no realm name at all: the key is then the name alone, never "Name-".
 local function NormalizeSender(full)
-    local name, realm = full:match("^(.-)%-(.+)$")
-    if not name or name == "" then name, realm = full, GetNormalizedRealmName() or "" end
+    local name, realm = full:match("^(.-)%-(.*)$")
+    if not name then name, realm = full, "" end
     realm = realm:gsub("[%s%-]", "")
+    if realm == "" then realm = ns.MyRealm() end
+    if realm == "" then return name, name end
     return string.format("%s-%s", name, realm), name
 end
 ns.NormalizeSender = NormalizeSender
 
+-- Fingerprint of a profile, to recognize the same character without its name.
+local function Signature(p)
+    local profs, learned = {}, {}
+    for id, rank in pairs(p.profs or {}) do table.insert(profs, string.format("%s:%s", id, rank)) end
+    for key in pairs(p.learned or {}) do table.insert(learned, key) end
+    table.sort(profs)
+    table.sort(learned)
+    if #learned == 0 then return nil end -- too common to identify anyone
+    return string.format("%s|%s|%s|%s", p.class or "", p.faction or "",
+        table.concat(profs, ","), table.concat(learned, ","))
+end
+
 -- bn: Battle.net game account id if the message comes from BNSendGameData.
 local function OnMessage(text, channel, rawSender, bn)
     local sender, shortName = NormalizeSender(rawSender)
-    local me = NormalizeSender(string.format("%s-%s", UnitName("player"), GetNormalizedRealmName() or ""))
+    local me = NormalizeSender(UnitName("player") or "")
     -- On Forever, the sender can come as "First Last" even after Ambiguate
     -- (seen by Questie): also compare with GetUnitName.
     if sender == me or rawSender == GetUnitName("player") or shortName == UnitName("player") then return end
@@ -268,7 +333,8 @@ local function OnMessage(text, channel, rawSender, bn)
             end
         end
     elseif kind == "H" and f[3] == PROTOCOL then
-        local p = { seq = f[2], class = f[4], faction = f[5], profs = {}, learned = {}, locked = {} }
+        local p = { seq = f[2], class = f[4], faction = f[5], profs = {}, learned = {}, locked = {},
+            self = f[7] ~= "" and f[7] or nil }
         for pair in string.gmatch(f[6] or "", "[^,]+") do
             local skill, rank = pair:match("^(%w+):(%w+)$")
             if skill then p.profs[Decode(skill)] = Decode(rank) end
@@ -289,15 +355,36 @@ local function OnMessage(text, channel, rawSender, bn)
         local p = pending[sender]
         if not p or p.seq ~= f[2] then return end
         pending[sender] = nil
-        local old = UsedInDB.remote[sender]
-        UsedInDB.remote[sender] = {
-            name = shortName,
-            fullName = sender,
+        -- The name the player gives for itself wins over the sender we saw.
+        local key, name = sender, shortName
+        if p.self then key, name = NormalizeSender(p.self) end
+        if bn and not p.self and name:match("^bn%d+$") then
+            -- Battle.net friend with an older UsedIn and no character name: if the same
+            -- profile is already known (from the guild), mark that character as a friend.
+            local sig = Signature(p)
+            for k, other in pairs(UsedInDB.remote) do
+                if sig and Signature(other) == sig then
+                    other.friend = true
+                    BnetChars()[k] = true
+                end
+            end
+            if ns.RefreshMailPanel then ns.RefreshMailPanel() end
+            return
+        end
+        if name == "" or key == me then return end
+        if bn then BnetChars()[key] = true end
+        local old = UsedInDB.remote[key]
+        UsedInDB.remote[key] = {
+            name = name,
+            fullName = key,
             class = p.class, faction = p.faction,
             profs = p.profs, learned = p.learned, locked = p.locked,
             -- A guildmate who is also a friend stays under "Guild", whatever the channel.
-            source = (channel == "GUILD" or IsGuildmate(rawSender) or (old and old.source == "guild"
+            source = (channel == "GUILD" or IsGuildmate(key) or IsGuildmate(rawSender) or (old and old.source == "guild"
                 and time() - (old.time or 0) < MAX_AGE)) and "guild" or "friend",
+            -- Also a friend (friends list or Battle.net): listed in the "Friends" tab too.
+            -- Guild members answer a guild request by whisper, so a whisper alone proves nothing.
+            friend = (bn ~= nil or IsFriend(rawSender) or IsFriend(key) or (old and old.friend)) or nil,
             time = time(),
         }
         if ns.RefreshMailPanel then ns.RefreshMailPanel() end
@@ -314,9 +401,12 @@ local function Prune()
             local norm, name = NormalizeSender(key)
             local other = merged[norm]
             p.fullName, p.name = norm, name
-            if other then
+            if name == "" or name:match("^bn%d+$") then
+                -- Nameless entry (Battle.net without a character name): dropped.
+            elseif other then
                 local keep = p.time > (other.time or 0) and p or other
                 if other.source == "guild" or p.source == "guild" then keep.source = "guild" end
+                if other.friend or p.friend then keep.friend = true end
                 merged[norm] = keep
             else
                 merged[norm] = p
@@ -324,6 +414,10 @@ local function Prune()
         end
     end
     UsedInDB.remote = merged
+    -- Same cleanup for the Battle.net characters list ("Name-" -> "Name").
+    local chars = {}
+    for key in pairs(BnetChars()) do chars[(NormalizeSender(key))] = true end
+    UsedInDB.bnChars = chars
 end
 
 -- Events -------------------------------------------------------------------------
@@ -334,10 +428,15 @@ frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("BN_CHAT_MSG_ADDON")
 frame:RegisterEvent("FRIENDLIST_UPDATE")
 frame:RegisterEvent("BN_FRIEND_INFO_CHANGED")
+frame:RegisterEvent("GUILD_ROSTER_UPDATE")
 local greetPending = false
 frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
-    if event == "PLAYER_LOGIN" then
+    if event == "GUILD_ROSTER_UPDATE" then
+        UpdateRoster()
+    elseif event == "PLAYER_LOGIN" then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+        if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster()
+        elseif GuildRoster then GuildRoster() end
         Prune()
         -- Give the friends list and the guild time to load.
         C_Timer.After(15, function() ns.BroadcastProfile(true) end)
@@ -349,8 +448,14 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
         local id = sender
         if IsSecret(text) or IsSecret(id) or type(text) ~= "string" or type(id) ~= "number" then return end
         local g = C_BattleNet and C_BattleNet.GetGameAccountInfoByID and C_BattleNet.GetGameAccountInfoByID(id)
-        if not (g and g.characterName) then return end
-        local full = g.realmName and g.realmName ~= "" and string.format("%s-%s", g.characterName, g.realmName) or g.characterName
+        if not g then return end
+        -- No character name: use the account id until the profile gives its own name.
+        local full
+        if g.characterName and g.characterName ~= "" then
+            full = g.realmName and g.realmName ~= "" and string.format("%s-%s", g.characterName, g.realmName) or g.characterName
+        else
+            full = string.format("bn%d", id)
+        end
         pcall(OnMessage, text, "WHISPER", full, id)
     elseif event == "FRIENDLIST_UPDATE" or event == "BN_FRIEND_INFO_CHANGED" then
         -- Batch friends list updates (they come in bursts).
@@ -408,7 +513,7 @@ function ns.ForceSync()
     end
     if s.shareFriends then
         for full, dest in pairs(OnlineFriends()) do
-            if not (s.shareGuild and IsGuildmate(full)) then
+            if (dest.bn or not (s.shareGuild and IsGuildmate(full))) then
                 known[full] = true
                 Queue("Q", dest)
             end
