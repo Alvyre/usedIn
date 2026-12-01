@@ -1,5 +1,7 @@
 # UsedIn
 
+![WoW Forever](https://img.shields.io/badge/WoW%20Forever-1.60.1%20(16001)-f8b700?logo=battledotnet&logoColor=white)
+
 **English** · [Français](README.fr.md)
 
 Addon for **World of Warcraft: Forever**. It shows which crafting recipes use a reagent.

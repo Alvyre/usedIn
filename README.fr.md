@@ -1,5 +1,7 @@
 # UsedIn
 
+![WoW Forever](https://img.shields.io/badge/WoW%20Forever-1.60.1%20(16001)-f8b700?logo=battledotnet&logoColor=white)
+
 [English](README.md) · **Français**
 
 Addon pour **World of Warcraft: Forever**. Il indique dans quelles recettes d'artisanat un composant est utilisé.
