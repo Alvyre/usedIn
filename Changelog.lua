@@ -52,7 +52,7 @@ ns.Changelog = {
     {
         version = "0.3.4",
         enUS = {
-            "New: wished items. Add an item you want from the search window ("Wish for it" button) or from your bags (Alt+Shift-click, can be changed in the settings). A star shows on its slot.",
+            "New: wished items. Add an item you want from the search window (\"Wish for it\" button) or from your bags (Alt+Shift-click, can be changed in the settings). A star shows on its slot.",
             "/usedin home screen: new \"Wished by this character\" block, under the locked items.",
             "Your other characters, your guild and your friends see your wishes: the mail panel and the window's tabs offer them these items first, as \"Wished by\".",
             "Locks are now private: UsedIn no longer sends them to anyone, and the mail panel ignores them.",
