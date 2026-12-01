@@ -6,6 +6,13 @@ local COL_PROF_W = 120
 local COL_CHARS_W = 130
 local MAX_ROWS = 300
 local win, rows = nil, {}
+local RefreshContent -- defined at the end of the file
+local SetTab, CreateTabs, CreateSendView -- tabs: defined below the search screen
+
+-- Search window filters when it opens: everything shown, all characters counted.
+function ns.DefaultSearchFilters()
+    return { onlyMyProfessions = false, onlyLearned = false, accountWide = true }
+end
 
 local function ItemIcon(itemID)
     return itemID and C_Item.GetItemIconByID(itemID) or 134400 -- question mark
@@ -200,17 +207,18 @@ function ns.ShowItem(itemID)
     -- New item (not just a refresh): remember the previous screen.
     if win and itemID ~= win.currentItem then PushState() end
     ns.ShowWindow()
+    SetTab("search")
     win.currentItem = itemID
     local _, link = C_Item.GetItemInfo(itemID)
     if not link then C_Item.RequestLoadItemDataByID(itemID) end
-    local recipes = ns.GetRecipesFor(itemID)
+    local recipes = ns.GetRecipesFor(itemID, win.filters)
     SetHeader(itemID, string.format("%s — %s", link or string.format("item:%d", itemID),
         #recipes > 0 and string.format(L.RECIPES, #recipes) or L.NO_RESULT))
 
     local entries = {}
     for _, r in ipairs(recipes) do
         local right = ns.ProfessionText(r)
-        local known = ns.KnownBy(r)
+        local known = ns.KnownBy(r, win.filters)
         local text = string.format("%s x%d", ns.RecipeLabel(r), ns.QuantityOf(r, itemID))
         if #known > 0 then text = string.format("%s %s", ns.CHECK, text) end
         table.insert(entries, {
@@ -234,6 +242,7 @@ end
 function ns.ShowLockedList()
     if win and not win.showingLocks then PushState() end
     ns.ShowWindow()
+    SetTab("search")
     win.currentItem = nil
     win.search:SetText("")
     local list = ns.LockedItems()
@@ -246,7 +255,7 @@ function ns.ShowLockedList()
             itemID = itemID,
             selectable = true,
             text = link or string.format("item:%d", itemID),
-            right = string.format(L.RECIPES, #ns.GetRecipesFor(itemID)),
+            right = string.format(L.RECIPES, #ns.GetRecipesFor(itemID, win.filters)),
         })
     end
     SetRows(entries, "locks")
@@ -296,7 +305,7 @@ local function Search(text)
             itemID = fid,
             selectable = true,
             text = C_Item.GetItemNameByID(fid),
-            right = string.format(L.RECIPES, #ns.GetRecipesFor(fid)),
+            right = string.format(L.RECIPES, #ns.GetRecipesFor(fid, win.filters)),
         })
     end
     SetRows(entries, string.format("search:%s", text))
@@ -330,6 +339,355 @@ local function GoBack()
     end
     restoring = false
     UpdateBackButton()
+end
+
+
+-- Tabs (bank style, right of the window) ------------------------------------------------
+-- Search: the screens above. My characters / Guild and friends: reagents in the bags
+-- useful to others, like the mail panel but anywhere.
+
+local TABS = {
+    { id = "search", icon = "Interface\\Icons\\INV_Misc_Spyglass_02", label = "TAB_SEARCH", desc = "TAB_SEARCH_DESC" },
+    { id = "own", icon = "Interface\\Icons\\INV_Misc_Head_Human_01", label = "TAB_OWN", desc = "TAB_OWN_DESC" },
+    { id = "shared", icon = "Interface\\Icons\\INV_Shirt_GuildTabard_01", label = "TAB_SHARED", desc = "TAB_SHARED_DESC" },
+}
+local SEND_HEADER_H, SEND_SUB_H, SEND_ITEM_H = 22, 16, 30
+local GOLD = { 1, 0.82, 0 }
+local sendRows = { headers = {}, subs = {}, items = {} }
+
+-- Selected tab: gold border and glow. Others: dimmed a little, never grey.
+local function StyleTabButton(b, selected)
+    b.glow:SetShown(selected)
+    if selected then
+        b:SetBackdropBorderColor(GOLD[1], GOLD[2], GOLD[3], 1)
+        b.icon:SetVertexColor(1, 1, 1)
+    else
+        b:SetBackdropBorderColor(0.37, 0.33, 0.27, 1)
+        b.icon:SetVertexColor(0.7, 0.7, 0.7)
+    end
+end
+
+CreateTabs = function()
+    win.tabs = {}
+    for i, t in ipairs(TABS) do
+        local b = CreateFrame("Button", nil, win, "BackdropTemplate")
+        b:SetSize(38, 38)
+        b:SetPoint("TOPLEFT", win, "TOPRIGHT", 2, -36 - (i - 1) * 46)
+        b:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 2 })
+        b:SetBackdropColor(0, 0, 0, 0.9)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetPoint("TOPLEFT", 3, -3)
+        b.icon:SetPoint("BOTTOMRIGHT", -3, 3)
+        b.icon:SetTexture(t.icon)
+        -- The glow needs ADD blending: as a checked texture its black background hid
+        -- the icon (seen in game).
+        b.glow = b:CreateTexture(nil, "OVERLAY")
+        b.glow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
+        b.glow:SetBlendMode("ADD")
+        b.glow:SetAllPoints(b.icon)
+        b.glow:Hide()
+        b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+        b.id = t.id
+        b:SetScript("OnClick", function(self)
+            SetTab(self.id)
+            if self.id == "search" then RefreshContent() end
+        end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L[t.label])
+            GameTooltip:AddLine(L[t.desc], 1, 0.82, 0, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        win.tabs[t.id] = b
+    end
+end
+
+-- Switches the visible tab (no refresh of the search screen: callers do it).
+SetTab = function(id)
+    if not win or win.tab == id then return end
+    win.tab = id
+    for tabID, b in pairs(win.tabs or {}) do StyleTabButton(b, tabID == id) end
+    local search = id == "search"
+    for _, w in ipairs(win.searchWidgets or {}) do w:SetShown(search) end
+    if search then
+        win.send:Hide()
+        win.hint:SetShown(win.search:GetText() == "" and not win.search:HasFocus())
+    else
+        win.search:ClearFocus()
+        win.hint:Hide()
+        win.home:Hide()
+        win.details:Hide()
+        win.scroll:Hide()
+        for _, cb in ipairs(win.checks) do cb:Hide() end
+        for _, col in ipairs(win.cols) do col.fs:Hide() end
+        win.send:Show()
+        win.send.scroll:SetVerticalScroll(0)
+        ns.RefreshSendView()
+    end
+end
+
+local function ShowSendTooltip(self)
+    local e = self.entry
+    if not e then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetItemByID(e.itemID)
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(string.format(L.MAIL_FOR, ns.ClassColored(e.recipient.name, e.recipient.class)), 1, 0.82, 0)
+    GameTooltip:AddLine(e.reason, 1, 1, 1)
+    if e.unsure then GameTooltip:AddLine(L.MAIL_RECIPE_UNSURE_DESC, 0.6, 0.6, 0.6, true) end
+    if e.recipient.remote then
+        local source = e.recipient.remote.source == "guild" and L.MAIL_SOURCE_GUILD or L.MAIL_SOURCE_FRIEND
+        GameTooltip:AddLine(string.format(L.MAIL_SHARED, source, ns.ProfileAge(e.recipient.remote)), 0.6, 0.6, 0.6)
+    end
+    GameTooltip:AddLine(L.SEND_CLICK, 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+end
+
+local function SendHeader(i)
+    local h = sendRows.headers[i]
+    if h then return h end
+    h = CreateFrame("Button", nil, win.send.content)
+    h:SetHeight(SEND_HEADER_H)
+    local bg = h:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.24, 0.19, 0.08, 0.9)
+    h:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    h.toggle = h:CreateTexture(nil, "ARTWORK")
+    h.toggle:SetSize(14, 14)
+    h.toggle:SetPoint("LEFT", 4, 0)
+    h.name = h:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    h.name:SetPoint("LEFT", h.toggle, "RIGHT", 4, 0)
+    h.tag = h:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    h.tag:SetPoint("LEFT", h.name, "RIGHT", 6, 0)
+    h.info = h:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    h.info:SetPoint("RIGHT", -6, 0)
+    h:SetScript("OnClick", function(self)
+        win.send.folded[self.key] = not win.send.folded[self.key] or nil
+        ns.RefreshSendView()
+    end)
+    sendRows.headers[i] = h
+    return h
+end
+
+local function SendSub(i)
+    local fs = sendRows.subs[i]
+    if fs then return fs end
+    fs = win.send.content:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    fs:SetJustifyH("LEFT")
+    sendRows.subs[i] = fs
+    return fs
+end
+
+local function SendItem(i)
+    local row = sendRows.items[i]
+    if row then return row end
+    row = CreateFrame("Button", nil, win.send.content)
+    row:SetHeight(SEND_ITEM_H)
+    row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    row.icon = row:CreateTexture(nil, "ARTWORK")
+    row.icon:SetSize(26, 26)
+    row.icon:SetPoint("LEFT", 22, 0)
+    row.count = row:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    row.count:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 1, -1)
+    row.text = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.text:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, -1)
+    row.text:SetPoint("RIGHT", -6, 0)
+    row.text:SetJustifyH("LEFT")
+    row.text:SetWordWrap(false)
+    row.reason = row:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    row.reason:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 1)
+    row.reason:SetPoint("RIGHT", -6, 0)
+    row.reason:SetJustifyH("LEFT")
+    row.reason:SetWordWrap(false)
+    row:SetScript("OnClick", function(self)
+        local e = self.entry
+        if not e then return end
+        if IsModifiedClick("CHATLINK") then
+            local _, link = C_Item.GetItemInfo(e.itemID)
+            if link then ChatEdit_InsertLink(link) end
+        else
+            win.search:SetText("")
+            ns.ShowItem(e.itemID)
+        end
+    end)
+    row:SetScript("OnEnter", ShowSendTooltip)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    sendRows.items[i] = row
+    return row
+end
+
+local function UpdateSendFooter()
+    local send = win.send
+    if win.tab ~= "shared" then
+        send.updated:SetText("")
+        send.sync:Hide()
+        return
+    end
+    send.sync:Show()
+    local t = ns.LastProfileTime()
+    if not t then
+        send.updated:SetText(L.MAIL_NEVER)
+    elseif time() - t < 60 then
+        send.updated:SetText(L.MAIL_UPDATED_NOW)
+    else
+        send.updated:SetText(string.format(L.MAIL_UPDATED, ns.ProfileAge({ time = t })))
+    end
+    local s = UsedInDB.settings
+    local ready = (s.shareGuild or s.shareFriends) and ns.SyncCooldown() == 0
+    send.sync:SetEnabled(ready)
+    send.sync.icon:SetDesaturated(not ready)
+    send.sync.icon:SetAlpha(ready and 1 or 0.5)
+end
+
+CreateSendView = function()
+    local send = CreateFrame("Frame", nil, win)
+    send:SetPoint("TOPLEFT", 12, -32)
+    send:SetPoint("BOTTOMRIGHT", -10, 8)
+    send:Hide()
+    send.folded = {}
+
+    send.title = send:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    send.title:SetPoint("TOPLEFT", 2, -2)
+    send.sub = send:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    send.sub:SetPoint("TOPLEFT", send.title, "BOTTOMLEFT", 0, -4)
+    send.sub:SetPoint("RIGHT", -4, 0)
+    send.sub:SetJustifyH("LEFT")
+
+    local scroll = CreateFrame("ScrollFrame", nil, send, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 0, -46)
+    scroll:SetPoint("BOTTOMRIGHT", -22, 24)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(560, 1)
+    scroll:SetScrollChild(content)
+    scroll:SetScript("OnSizeChanged", function(_, w) content:SetWidth(w) end)
+    send.scroll, send.content = scroll, content
+
+    send.empty = send:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+    send.empty:SetPoint("TOP", scroll, "TOP", 0, -40)
+    send.empty:SetWidth(420)
+
+    -- Footer (Guild and friends tab): age of shared profiles and sync button.
+    local sync = CreateFrame("Button", nil, send)
+    sync:SetSize(16, 16)
+    sync:SetPoint("BOTTOMRIGHT", -4, 2)
+    sync:SetMotionScriptsWhileDisabled(true)
+    sync.icon = sync:CreateTexture(nil, "ARTWORK")
+    sync.icon:SetAllPoints()
+    sync.icon:SetTexture("Interface\\Buttons\\UI-RefreshButton")
+    sync:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+    sync:SetScript("OnClick", function()
+        if ns.ForceSync() then UpdateSendFooter() end
+    end)
+    sync:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L.MAIL_SYNC)
+        GameTooltip:AddLine(L.MAIL_SYNC_DESC, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    sync:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    send.sync = sync
+    send.updated = send:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    send.updated:SetPoint("RIGHT", sync, "LEFT", -6, 0)
+
+    -- Bags change: refresh the list (batched). The profile age changes over time.
+    send:RegisterEvent("BAG_UPDATE_DELAYED")
+    send:SetScript("OnEvent", function() ns.RefreshSendView() end)
+    local elapsed = 0
+    send:SetScript("OnUpdate", function(_, dt)
+        elapsed = elapsed + dt
+        if elapsed < 1 then return end
+        elapsed = 0
+        UpdateSendFooter()
+    end)
+    win.send = send
+end
+
+-- Fills the "My characters" or "Guild and friends" tab.
+function ns.RefreshSendView()
+    if not (win and win:IsShown() and win.send and win.send:IsShown()) then return end
+    local send, kind = win.send, win.tab
+    send.title:SetText(kind == "own" and L.SEND_OWN_TITLE or L.SEND_SHARED_TITLE)
+    send.sub:SetText(L.SEND_HINT)
+    local list = ns.SendSuggestions and ns.SendSuggestions(kind) or {}
+
+    local groups, byKey = {}, {}
+    for _, e in ipairs(list) do
+        local key = string.format("%s:%s", e.recipient.source, e.recipient.name)
+        local g = byKey[key]
+        if not g then
+            g = { key = key, recipient = e.recipient, entries = {} }
+            byKey[key] = g
+            table.insert(groups, g)
+        end
+        table.insert(g.entries, e)
+    end
+
+    local y, nh, ni, nsub = 0, 0, 0, 0
+    for _, g in ipairs(groups) do
+        nh = nh + 1
+        local h = SendHeader(nh)
+        local folded = send.folded[g.key]
+        h.key = g.key
+        h:ClearAllPoints()
+        h:SetPoint("TOPLEFT", 0, -y)
+        h:SetPoint("RIGHT", send.content, "RIGHT")
+        h.toggle:SetTexture(folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+        h.name:SetText(ns.ClassColored(g.recipient.name, g.recipient.class))
+        h.tag:SetText(kind == "shared" and ns.RecipientTag(g.recipient) or "")
+        local info
+        if g.recipient.remote then
+            info = string.format(L.SEND_AGE, ns.ProfileAge(g.recipient.remote))
+        else
+            info = tostring(#g.entries)
+        end
+        h.info:SetText(info)
+        h:Show()
+        y = y + SEND_HEADER_H + 2
+        if not folded then
+            local hasWanted, lastKind = g.entries[1] and g.entries[1].wanted, nil
+            for _, e in ipairs(g.entries) do
+                local entryKind = e.wanted and "wanted" or "useful"
+                if hasWanted and entryKind ~= lastKind then
+                    lastKind = entryKind
+                    nsub = nsub + 1
+                    local fs = SendSub(nsub)
+                    fs:ClearAllPoints()
+                    fs:SetPoint("TOPLEFT", 22, -y - 3)
+                    fs:SetText(entryKind == "wanted" and string.format(L.MAIL_SUB_WANTED, g.recipient.name) or L.MAIL_SUB_USEFUL)
+                    fs:Show()
+                    y = y + SEND_SUB_H
+                end
+                ni = ni + 1
+                local row = SendItem(ni)
+                row.entry = e
+                row:ClearAllPoints()
+                row:SetPoint("TOPLEFT", 0, -y)
+                row:SetPoint("RIGHT", send.content, "RIGHT")
+                row.icon:SetTexture(C_Item.GetItemIconByID(e.itemID))
+                row.count:SetText(e.count > 1 and e.count or "")
+                row.text:SetText(e.link or string.format("item:%d", e.itemID))
+                row.reason:SetText(e.reason)
+                row:Show()
+                y = y + SEND_ITEM_H
+            end
+            y = y + 4
+        end
+    end
+    for i = nh + 1, #sendRows.headers do sendRows.headers[i]:Hide() end
+    for i = ni + 1, #sendRows.items do sendRows.items[i]:Hide(); sendRows.items[i].entry = nil end
+    for i = nsub + 1, #sendRows.subs do sendRows.subs[i]:Hide() end
+    send.content:SetHeight(math.max(1, y))
+
+    local s = UsedInDB.settings
+    if #groups > 0 then
+        send.empty:SetText("")
+    elseif kind == "shared" and not (s.shareGuild or s.shareFriends) then
+        send.empty:SetText(L.MAIL_SYNC_OFF)
+    else
+        send.empty:SetText(L.MAIL_EMPTY)
+    end
+    UpdateSendFooter()
 end
 
 local function ReceiveCursorItem()
@@ -439,6 +797,7 @@ local function CreateWindow()
     hint:SetText(L.SEARCH_HINT)
     search:HookScript("OnEditFocusGained", function() hint:Hide() end)
     search:HookScript("OnEditFocusLost", function(self) hint:SetShown(self:GetText() == "") end)
+    win.hint = hint
 
     win.header = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     win.header:SetPoint("TOPLEFT", search, "BOTTOMLEFT", -4, -4)
@@ -446,8 +805,10 @@ local function CreateWindow()
     win.header:SetJustifyH("LEFT")
     win.header:SetWordWrap(false)
 
-    -- Filters (same as in the settings).
+    -- One-shot filters: they start from the defaults each time the window opens and
+    -- never change the tooltip's filters (the settings).
     win.checks = {}
+    win.filters = ns.DefaultSearchFilters()
     local prev
     for _, f in ipairs({
         { "onlyMyProfessions", L.OPT_MY_PROFS, L.OPT_MY_PROFS_DESC },
@@ -466,8 +827,8 @@ local function CreateWindow()
         cb.label:SetText(f[2])
         cb.key = f[1]
         cb:SetScript("OnClick", function(self)
-            UsedInDB.settings[self.key] = self:GetChecked() and true or false
-            ns.RefreshWindow()
+            win.filters[self.key] = self:GetChecked() and true or false
+            RefreshContent()
         end)
         cb:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -532,6 +893,13 @@ local function CreateWindow()
     win.details = details
 
     ns.CreateHome(win)
+    -- Closing the window brings it back to the search tab for next time.
+    win:HookScript("OnHide", function() SetTab("search") end)
+
+    -- Widgets of the search tab that stay put (the others follow the screen shown).
+    win.searchWidgets = { slot, lockButton, back, search, win.header }
+    CreateSendView()
+    CreateTabs()
 
     -- Refresh the display when the game receives missing item names.
     win:RegisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -541,7 +909,13 @@ local function CreateWindow()
         C_Timer.After(0.3, function()
             win.refreshPending = false
             if not win:IsShown() then return end
-            if win.currentItem then ns.ShowItem(win.currentItem) else Search(win.search:GetText()) end
+            if win.tab ~= "search" then
+                ns.RefreshSendView()
+            elseif win.currentItem then
+                ns.ShowItem(win.currentItem)
+            else
+                Search(win.search:GetText())
+            end
         end)
     end)
 end
@@ -560,13 +934,21 @@ if ChatFrameUtil and ChatFrameUtil.InsertLink then hooksecurefunc(ChatFrameUtil,
 function ns.ShowWindow(text)
     if not win then CreateWindow() end
     ns.PreloadReagentNames()
-    for _, cb in ipairs(win.checks) do cb:SetChecked(UsedInDB.settings[cb.key]) end
+    local reopened = not win:IsShown()
+    if reopened then
+        win.filters = ns.DefaultSearchFilters()
+        for _, cb in ipairs(win.checks) do cb:SetChecked(win.filters[cb.key]) end
+        -- The window always opens on the search tab.
+        SetTab("search")
+    end
     win:Show()
     if text and text ~= "" then
+        SetTab("search")
         win.search:SetText(text)
         Search(text)
-    elseif not win.currentItem and not win.showingLocks and win.search:GetText() == "" then
-        ShowHome(true)
+    elseif reopened then
+        -- Shown item, locked list, search or home screen, as left.
+        RefreshContent()
     end
 end
 
@@ -581,7 +963,15 @@ function ns.RefreshWindow()
     ns.RefreshMailPanel()
     ns.QueueProfileBroadcast()
     if not (win and win:IsShown()) then return end
-    for _, cb in ipairs(win.checks) do cb:SetChecked(UsedInDB.settings[cb.key]) end
+    if win.tab ~= "search" then
+        ns.RefreshSendView()
+        return
+    end
+    RefreshContent()
+end
+
+-- Redraws what the window shows (current item, locked list or search).
+RefreshContent = function()
     if win.currentItem then
         ns.ShowItem(win.currentItem)
     elseif win.showingLocks then

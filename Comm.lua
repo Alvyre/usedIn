@@ -37,6 +37,30 @@ local MAX_AGE = 30 * 86400    -- profiles dropped after 30 days
 local FRESH = 600             -- a profile under 10 min old is not requested again
 local SYNC_COOLDOWN = 300     -- manual sync: once every 5 min (same as REPLY_COOLDOWN)
 
+-- Limits on what other players can make us store or send (forged or huge messages).
+local MAX_QUEUE = 300         -- messages waiting to be sent
+local MAX_REMOTE = 1000       -- shared profiles kept
+local MAX_LOCKED = 1000       -- locked items per profile
+local MAX_ALTS = 50           -- other characters per Battle.net friend
+local FACTIONS = { Alliance = true, Horde = true, Neutral = true }
+
+-- A character name received from another player: kept only if it looks like one.
+-- No "|" (WoW escape codes: colors, textures, links), no control or separator characters.
+local function CleanName(name)
+    if type(name) ~= "string" or #name < 2 or #name > 48 then return nil end
+    if name:find("[%c|;,/]") then return nil end
+    return name
+end
+
+-- Class token ("MAGE") and faction received from another player.
+local function CleanClass(class)
+    return type(class) == "string" and #class <= 20 and class:match("^%u+$") or nil
+end
+
+local function ValidID(n)
+    return n and n >= 1 and n <= 10000000 and n == math.floor(n)
+end
+
 -- Base 36 ---------------------------------------------------------------------------
 
 local DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
@@ -74,6 +98,7 @@ end
 
 -- dest: { channel = "GUILD" } or { channel = "WHISPER", target = name } or { bn = game account id }
 local function Queue(text, dest)
+    if #queue >= MAX_QUEUE then return end
     table.insert(queue, { text = text, channel = dest.channel, target = dest.target, bn = dest.bn })
     if not ticker then ticker = C_Timer.NewTicker(SEND_INTERVAL, Pump) end
 end
@@ -105,7 +130,7 @@ local function SendProfile(dest)
     -- Last field: our own "Name-Realm". Battle.net messages don't always give the
     -- character name, and older versions ignore extra fields.
     local realm = ns.MyRealm()
-    local self = realm ~= "" and string.format("%s-%s", UnitName("player") or "", realm) or (UnitName("player") or "")
+    local self = realm ~= "" and string.format("%s-%s", ns.MyFullName(), realm) or ns.MyFullName()
     Queue(string.format("H;%s;%s;%s;%s;%s;%s", seq, PROTOCOL, c.class or "", c.faction or "",
         table.concat(profs, ","), self), dest)
 
@@ -116,6 +141,23 @@ local function SendProfile(dest)
     end
     Chunked("R", seq, learned, dest)
     Chunked("K", seq, ns.CharLockedItems(c), dest)
+    -- Battle.net friends only: our other characters ("Name/CLASS"), so the friend can
+    -- list all of them under "Friends". Never sent to the guild.
+    if dest.bn then
+        local line = ""
+        for _, other in pairs(UsedInDB.chars or {}) do
+            local name = other.fullName or other.name
+            if other ~= c and name and name ~= "" and other.class then
+                local piece = string.format("%s/%s", name, other.class)
+                if #line + #piece + 1 > CHUNK then
+                    Queue(string.format("A;%s;%s", seq, line), dest)
+                    line = ""
+                end
+                line = line == "" and piece or string.format("%s,%s", line, piece)
+            end
+        end
+        if line ~= "" then Queue(string.format("A;%s;%s", seq, line), dest) end
+    end
     Queue(string.format("E;%s", seq), dest)
 end
 
@@ -184,14 +226,36 @@ ns.IsFriend = IsFriend
 -- Guild members by normalized "Name-Realm". UnitIsInMyGuild() only knows players
 -- nearby or in the group, so the guild roster is the reference.
 local roster = {}
+local myGuildName -- our own full name as the guild roster gives it
 local function UpdateRoster()
     wipe(roster)
     if not (IsInGuild() and GetNumGuildMembers and GetGuildRosterInfo) then return end
+    local guid = UnitGUID and UnitGUID("player")
     for i = 1, GetNumGuildMembers() do
         local name = GetGuildRosterInfo(i)
-        if type(name) == "string" and not IsSecret(name) then roster[(ns.NormalizeSender(name))] = true end
+        if type(name) == "string" and not IsSecret(name) then
+            roster[(ns.NormalizeSender(name))] = true
+            local memberGuid = select(17, GetGuildRosterInfo(i))
+            if guid and memberGuid == guid and not IsSecret(memberGuid) then
+                myGuildName = select(2, ns.NormalizeSender(name))
+                -- Saved so our other characters can send this one's full name.
+                ns.CurrentChar().fullName = myGuildName
+            end
+        end
     end
 end
+
+-- Our character's full name. On Forever, UnitName("player") can give only the first
+-- name ("Maze") while the guild and chat use "Maze Kean" (seen in game): take the
+-- guild roster's name, else the longest name the game gives.
+local function MyFullName()
+    if myGuildName and myGuildName ~= "" then return myGuildName end
+    local short = UnitName("player") or ""
+    local full = GetUnitName and GetUnitName("player", false) or ""
+    full = full:match("^(.-)%-") or full
+    return #full > #short and full or short
+end
+ns.MyFullName = MyFullName
 
 local function IsGuildmate(name)
     if not IsInGuild() then return false end
@@ -308,13 +372,46 @@ local function Signature(p)
         table.concat(profs, ","), table.concat(learned, ","))
 end
 
+-- Key of a known profile whose name is a longer form of this one ("Maze" -> "Maze Kean"),
+-- same class and faction. UsedIn 0.3.2 could send only the first name.
+local function LongerName(key, name, class, faction)
+    local prefix = string.format("%s ", name)
+    for k, other in pairs(UsedInDB.remote) do
+        local otherName = select(2, NormalizeSender(k))
+        if k ~= key and otherName:sub(1, #prefix) == prefix
+            and other.class == class and other.faction == faction then
+            return k, otherName
+        end
+    end
+end
+
+-- The other characters of a Battle.net friend's account (from their "A" messages):
+-- marked as friends. A first name alone ("Mazie") is matched with a known full name
+-- ("Mazie Kean") of the same class.
+local function MarkAlts(alts)
+    for _, alt in ipairs(alts or {}) do
+        local key, name = NormalizeSender(alt.name)
+        if not UsedInDB.remote[key] and not name:find(" ", 1, true) then
+            local prefix = string.format("%s ", name)
+            for k, other in pairs(UsedInDB.remote) do
+                if select(2, NormalizeSender(k)):sub(1, #prefix) == prefix and other.class == alt.class then
+                    key = k
+                    break
+                end
+            end
+        end
+        BnetChars()[key] = true
+        if UsedInDB.remote[key] then UsedInDB.remote[key].friend = true end
+    end
+end
+
 -- bn: Battle.net game account id if the message comes from BNSendGameData.
 local function OnMessage(text, channel, rawSender, bn)
     local sender, shortName = NormalizeSender(rawSender)
-    local me = NormalizeSender(UnitName("player") or "")
+    local me = NormalizeSender(MyFullName())
     -- On Forever, the sender can come as "First Last" even after Ambiguate
     -- (seen by Questie): also compare with GetUnitName.
-    if sender == me or rawSender == GetUnitName("player") or shortName == UnitName("player") then return end
+    if sender == me or rawSender == GetUnitName("player") or shortName == UnitName("player") or shortName == MyFullName() then return end
     if not Accepted(channel, rawSender, bn) then return end
     local replyTo = bn and { bn = bn } or { channel = "WHISPER", target = rawSender }
     if channel ~= "GUILD" then users[sender] = replyTo end
@@ -333,11 +430,16 @@ local function OnMessage(text, channel, rawSender, bn)
             end
         end
     elseif kind == "H" and f[3] == PROTOCOL then
-        local p = { seq = f[2], class = f[4], faction = f[5], profs = {}, learned = {}, locked = {},
-            self = f[7] ~= "" and f[7] or nil }
+        local p = { seq = f[2], class = CleanClass(f[4]), faction = FACTIONS[f[5]] and f[5] or nil,
+            profs = {}, learned = {}, locked = {}, alts = {}, nLocked = 0,
+            -- Only Battle.net needs the name the player gives: elsewhere the game gives it.
+            self = bn and CleanName(f[7]) or nil }
         for pair in string.gmatch(f[6] or "", "[^,]+") do
             local skill, rank = pair:match("^(%w+):(%w+)$")
-            if skill then p.profs[Decode(skill)] = Decode(rank) end
+            skill, rank = skill and Decode(skill), rank and Decode(rank)
+            if skill and ns.PROFESSIONS[skill] and rank and rank >= 0 and rank <= 1000 then
+                p.profs[skill] = rank
+            end
         end
         pending[sender] = p
     elseif kind == "R" or kind == "K" then
@@ -349,7 +451,19 @@ local function OnMessage(text, channel, rawSender, bn)
                 return r and r.key, true
             end)
         else
-            DecodeList(f[3], p.locked, function(id) return id, true end)
+            DecodeList(f[3], p.locked, function(id)
+                if not ValidID(id) or p.locked[id] or p.nLocked >= MAX_LOCKED then return nil end
+                p.nLocked = p.nLocked + 1
+                return id, true
+            end)
+        end
+    elseif kind == "A" then
+        local p = pending[sender]
+        if not p or p.seq ~= f[2] then return end
+        for piece in string.gmatch(f[3] or "", "[^,]+") do
+            local name, class = piece:match("^(.+)/(%u+)$")
+            name, class = CleanName(name), CleanClass(class)
+            if name and class and #p.alts < MAX_ALTS then table.insert(p.alts, { name = name, class = class }) end
         end
     elseif kind == "E" then
         local p = pending[sender]
@@ -372,6 +486,19 @@ local function OnMessage(text, channel, rawSender, bn)
             return
         end
         if name == "" or key == me then return end
+        if not UsedInDB.remote[key] then
+            local count = 0
+            for _ in pairs(UsedInDB.remote) do count = count + 1 end
+            if count >= MAX_REMOTE then return end
+        end
+        -- Roster only: UnitIsInMyGuild("Maze") can say yes for "Maze Kean" standing nearby.
+        if not roster[key] then
+            local longKey, longName = LongerName(key, name, p.class, p.faction)
+            if longKey then
+                UsedInDB.remote[key] = nil
+                key, name = longKey, longName
+            end
+        end
         if bn then BnetChars()[key] = true end
         local old = UsedInDB.remote[key]
         UsedInDB.remote[key] = {
@@ -387,7 +514,30 @@ local function OnMessage(text, channel, rawSender, bn)
             friend = (bn ~= nil or IsFriend(rawSender) or IsFriend(key) or (old and old.friend)) or nil,
             time = time(),
         }
+        if bn then MarkAlts(p.alts) end
         if ns.RefreshMailPanel then ns.RefreshMailPanel() end
+    end
+end
+
+-- A first name alone next to the full name of the same character ("Maze" and
+-- "Maze Kean", sent by 0.3.2 over Battle.net): merged into the full name.
+-- A first name that is itself in the guild roster is a real character: kept.
+local function MergeFirstNames()
+    local remote = UsedInDB.remote
+    for key, p in pairs(remote) do
+        local name = select(2, NormalizeSender(key))
+        if not roster[key] and not name:find(" ", 1, true) then
+            local longKey = LongerName(key, name, p.class, p.faction)
+            local long = longKey and remote[longKey]
+            if long then
+                if p.friend then long.friend = true end
+                if (p.time or 0) > (long.time or 0) then
+                    long.profs, long.learned, long.locked, long.time = p.profs, p.learned, p.locked, p.time
+                end
+                remote[key] = nil
+                if BnetChars()[key] then BnetChars()[key] = nil; BnetChars()[longKey] = true end
+            end
+        end
     end
 end
 
@@ -401,8 +551,8 @@ local function Prune()
             local norm, name = NormalizeSender(key)
             local other = merged[norm]
             p.fullName, p.name = norm, name
-            if name == "" or name:match("^bn%d+$") then
-                -- Nameless entry (Battle.net without a character name): dropped.
+            if not CleanName(name) or name:match("^bn%d+$") then
+                -- Nameless entry (Battle.net without a character name) or bad name: dropped.
             elseif other then
                 local keep = p.time > (other.time or 0) and p or other
                 if other.source == "guild" or p.source == "guild" then keep.source = "guild" end
@@ -414,6 +564,7 @@ local function Prune()
         end
     end
     UsedInDB.remote = merged
+    MergeFirstNames()
     -- Same cleanup for the Battle.net characters list ("Name-" -> "Name").
     local chars = {}
     for key in pairs(BnetChars()) do chars[(NormalizeSender(key))] = true end
@@ -433,6 +584,7 @@ local greetPending = false
 frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
     if event == "GUILD_ROSTER_UPDATE" then
         UpdateRoster()
+        MergeFirstNames()
     elseif event == "PLAYER_LOGIN" then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster()

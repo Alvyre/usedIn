@@ -15,13 +15,14 @@ Addon pour **World of Warcraft: Forever**. Il indique dans quelles recettes d'ar
   - ou glissez un objet dans la case à gauche.
 
   À l'ouverture, la fenêtre montre les composants de vos sacs, vos métiers, vos objets verrouillés et quelques astuces. Clic droit sur la case (ou glisser l'objet hors de la case) le retire, et le bouton « Précédent » revient à l'écran d'avant. Une fois un objet choisi, une fiche indique combien vous en avez, combien de recettes l'utilisent (par métier) et à quels persos il serait utile.
+- **Onglets de la fenêtre** (à droite, comme à la banque) : « Recherche » (l'écran ci-dessus, par défaut), « Mes persos » et « Guilde et amis ». Ces deux derniers listent les composants de vos sacs utiles à vos autres persos, ou à votre guilde et vos amis, même loin de la boîte aux lettres. Clic sur un composant : ses recettes.
 - **`/usedin Lin`** ouvre la fenêtre et cherche directement « Lin ».
 - **Où apprendre** : en survolant une recette dans la fenêtre, l'infobulle indique où l'apprendre (entraîneur et prix, marchands par zone, butin, quête, réputation requise).
 - **Partage dans le chat** : Maj+clic sur une recette dans la fenêtre insère son lien dans le chat. Si votre personnage ne la connaît pas, UsedIn ajoute où l'obtenir, par exemple « [Recette : …] Disponible : à l'achat chez un marchand (zone 1, zone 2) ».
 - **Protection des composants** : avant de détruire ou de vendre un composant qui sert encore à monter un métier (recette connue en orange, jaune ou vert), UsedIn affiche un avertissement et propose de le racheter. Vous pouvez aussi verrouiller un composant (Alt+clic dans les sacs, bouton « Verrouiller » de la fenêtre, ou `/usedin lock [lien]`) : il ne peut plus être détruit, il est racheté automatiquement si vous le vendez, un avertissement s'affiche si vous le mettez à l'hôtel des ventes ou dans une fenêtre d'échange, et un cadenas s'affiche sur sa case. Chaque perso a ses propres verrous : ils ne protègent l'objet que sur ce perso, et le panneau du courrier de vos autres persos le propose en « Cherché par … ». `/usedin locks` liste les composants verrouillés du perso. On peut verrouiller n'importe quel objet (une arme, par exemple) pour ne pas le perdre, mais seuls les composants verrouillés sont proposés au courrier.
-- **Panneau du courrier** : à côté de la boîte aux lettres, UsedIn liste les composants de vos sacs utiles à vos autres personnages de la même faction, sur le même royaume ou un royaume connecté, c'est-à-dire utilisés par une recette qu'ils connaissent et qui leur rapporte encore des points. Il propose aussi les recettes (parchemins, plans, formules) aux persos qui ont le métier et ne les connaissent pas encore. Les objets sont groupés par destinataire (groupes pliables), avec des onglets Tous, Mes persos, Guilde et Amis. Un clic remplit le destinataire et joint l'objet. Si un perso n'apparaît pas, `/usedin courrier` indique pourquoi (faction, royaume) et liste ses objets verrouillés. La flèche en haut replie le panneau en une languette contre la boîte aux lettres.
-- **Partage avec amis et guilde** (activé par défaut, une case pour chacun) : UsedIn échange avec les joueurs qui ont aussi l'addon leurs métiers, niveaux, recettes connues et objets verrouillés. Leurs personnages apparaissent alors dans le panneau du courrier, avec l'âge des données. Seuls les joueurs connectés qui ont UsedIn répondent, et rien n'est envoyé en instance. Le bouton de synchro en bas du panneau du courrier redemande les profils, au plus une fois toutes les 5 minutes.
-- **Marqueur dans les sacs** : un engrenage doré dans le coin haut-droit de la case, et en option un cadre doré lumineux, signalent les objets qui servent à au moins une recette (selon vos filtres).
+- **Panneau du courrier** : à côté de la boîte aux lettres, UsedIn liste les composants de vos sacs utiles à vos autres personnages de la même faction, sur le même royaume ou un royaume connecté, c'est-à-dire utilisés par une recette qu'ils connaissent et qui leur rapporte encore des points. Il propose aussi les recettes (parchemins, plans, formules) aux persos qui ont le métier et ne les connaissent pas encore. Les objets sont groupés par destinataire (groupes pliables), avec des onglets Tous, Mes persos, Guilde et Amis. Un clic remplit le destinataire et joint l'objet. Si un perso n'apparaît pas, voir [Dépannage](#dépannage). La flèche en haut replie le panneau en une languette contre la boîte aux lettres.
+- **Partage avec amis et guilde** (activé par défaut, une case pour chacun) : UsedIn échange avec les joueurs qui ont aussi l'addon leurs métiers, niveaux, recettes connues et objets verrouillés. Leurs personnages apparaissent alors dans le panneau du courrier, avec l'âge des données. Seuls les joueurs connectés qui ont UsedIn répondent, et rien n'est envoyé en instance. Le bouton de synchro en bas du panneau du courrier redemande les profils, au plus une fois toutes les 5 minutes. Vos amis Battle.net reçoivent aussi le nom de vos autres persos, pour les voir tous comme amis. La guilde ne reçoit jamais cette liste.
+- **Marqueur dans les sacs** : un engrenage doré dans le coin haut-droit de la case, et en option un cadre doré lumineux, signalent les objets qui servent à au moins une recette (selon les filtres de l'infobulle).
 - **Bouton de minicarte** : clic gauche ouvre la fenêtre, clic droit les paramètres, glisser pour le déplacer. UsedIn apparaît aussi dans le menu des addons de la minicarte.
 - **Langues** : anglais, français, allemand et espagnol, selon la langue du client.
 - **Bienvenue et nouveautés** : au premier lancement, une fenêtre présente l'addon. Après une mise à jour, elle liste les changements. `/usedin bienvenue` et `/usedin news` la rouvrent.
@@ -29,31 +30,34 @@ Addon pour **World of Warcraft: Forever**. Il indique dans quelles recettes d'ar
 
 ## Paramètres
 
-Les paramètres sont rangés en cinq sections : Infobulle et recherche, Sacs, Protection des composants, Courrier et partage, Divers.
+| Section | Option | Effet |
+|---|---|---|
+| Infobulle | Recettes dans l'infobulle | Active ou coupe la section « Utilisé dans » |
+| | Nombre de recettes affichées | Lignes avant « … et N autres » |
+| | Seulement mes métiers | Masque les recettes des métiers que le personnage n'a pas |
+| | Seulement les recettes apprises | Masque les recettes non apprises |
+| | Inclure tous mes personnages | Les deux filtres précédents valent pour tous les personnages du compte |
+| Affichage (infobulle et recherche) | Mes recettes en premier | Les recettes que connaît le personnage actif passent en haut (grisée avec « Seulement les recettes apprises », où toutes les recettes affichées sont déjà connues) |
+| | Afficher qui peut le fabriquer | Coche et noms des personnages qui connaissent la recette |
+| | Couleur selon le niveau | Niveau de la recette en orange, jaune, vert ou gris selon la compétence du personnage |
+| Sacs | Engrenage doré | Engrenage sur les objets des sacs utilisés par une recette |
+| | Cadre doré lumineux | Bordure dorée lumineuse autour de la case (désactivé par défaut) |
+| | Aperçu | Deux cases d'exemple (un composant, un composant verrouillé) qui changent quand vous cochez les options |
+| Protection des composants | Avertir si composant utile | Avertissement et proposition de rachat quand vous détruisez ou vendez un composant encore utile |
+| | Verrou : pas de destruction | Un objet verrouillé ne peut pas être détruit (activé par défaut) |
+| | Verrou : racheter si vendu | Un objet verrouillé vendu au marchand est racheté aussitôt (activé par défaut) |
+| | Verrou : alerte aux enchères | Avertissement quand on met en vente un objet verrouillé, avec le choix de le retirer (activé par défaut) |
+| | Verrou : alerte à l'échange | Avertissement quand on place un objet verrouillé dans la fenêtre d'échange, avec le choix de le retirer (activé par défaut) |
+| | Raccourci de verrouillage | Touche + clic gauche sur un objet des sacs pour le verrouiller ou le déverrouiller |
+| | Touche de verrouillage | Alt (par défaut), Ctrl, Maj ou une combinaison. Ctrl et Maj entrent en conflit avec la cabine d'essayage et les liens |
+| Courrier et partage | Panneau du courrier | Affiche ou masque le panneau à côté de la boîte aux lettres (activé par défaut) |
+| | Partager avec ma guilde | Échange des profils avec les membres de la guilde qui ont UsedIn (activé par défaut) |
+| | Partager avec mes amis | Pareil avec les amis connectés, y compris Battle.net (activé par défaut) |
+| Divers | Bouton de minicarte | Affiche ou masque le bouton |
 
-| Option | Effet |
-|---|---|
-| Afficher les recettes dans l'infobulle | Active ou coupe la section dans l'infobulle |
-| Seulement mes métiers | Masque les recettes des métiers que le personnage n'a pas |
-| Seulement les recettes apprises | Masque les recettes non apprises |
-| Inclure tous mes personnages | Les deux filtres précédents valent pour tous les personnages du compte |
-| Recettes connues en premier | Trie l'infobulle avec d'abord les recettes du personnage actif (grisée si « Seulement mes métiers » est cochée) |
-| Avertir avant de détruire ou vendre un composant utile | Avertissement et proposition de rachat |
-| Verrou : empêcher la destruction | Un objet verrouillé ne peut pas être détruit (activé par défaut) |
-| Verrou : racheter après une vente au marchand | Un objet verrouillé vendu est racheté aussitôt (activé par défaut) |
-| Verrou : avertir à l'hôtel des ventes | Avertissement quand on met en vente un objet verrouillé, avec le choix de le retirer (activé par défaut) |
-| Verrou : avertir lors d'un échange | Avertissement quand on place un objet verrouillé dans la fenêtre d'échange, avec le choix de le retirer (activé par défaut) |
-| Raccourci de verrouillage dans les sacs | Touche + clic gauche sur un objet des sacs pour le verrouiller ou le déverrouiller |
-| Touche de verrouillage | Alt (par défaut), Ctrl, Maj ou une combinaison. Ctrl et Maj entrent en conflit avec la cabine d'essayage et les liens |
-| Afficher qui peut le fabriquer | Coche et noms des personnages qui connaissent la recette |
-| Couleur selon le niveau | Niveau de la recette en orange, jaune, vert ou gris selon la compétence du personnage |
-| Recettes affichées dans l'infobulle | Nombre de lignes avant « … et N autres » |
-| Panneau du courrier | Affiche ou masque le panneau à côté de la boîte aux lettres (activé par défaut) |
-| Partager mes métiers avec ma guilde | Échange des profils avec les membres de la guilde qui ont UsedIn (activé par défaut) |
-| Partager mes métiers avec mes amis | Pareil avec les amis connectés, y compris Battle.net (activé par défaut) |
-| Engrenage doré sur les composants dans les sacs | Affiche ou masque l'engrenage sur les objets des sacs |
-| Cadre doré autour des composants dans les sacs | Ajoute une bordure dorée lumineuse autour de la case (désactivé par défaut) |
-| Bouton de minicarte | Affiche ou masque le bouton |
+Les trois filtres valent pour l'infobulle et les marqueurs des sacs. La fenêtre de recherche a ses propres filtres : ils repartent décochés (tous mes persos comptés) à chaque ouverture, et ne changent jamais les paramètres.
+
+En jeu, survolez une option pour lire ce qu'elle fait.
 
 Pour que « recettes apprises » fonctionne, ouvrez une fois la fenêtre de chaque métier sur chaque personnage. UsedIn y lit la liste des recettes apprises et l'enregistre.
 
@@ -63,12 +67,19 @@ Pour que « recettes apprises » fonctionne, ouvrez une fois la fenêtre de chaq
 - Le niveau de chaque recette prend la couleur de difficulté du jeu (rouge, orange, jaune, vert, gris) selon la compétence du personnage.
 - Si une recette manque, UsedIn l'ajoute quand vous ouvrez la fenêtre du métier concerné.
 - En donjon, Forever masque certaines données d'infobulle aux addons. La section « Utilisé dans » peut alors ne pas s'afficher ; `/usedin` fonctionne toujours.
-
 - Les noms et positions des marchands (`Npcs.lua`, `Locales/Npcs_*.lua`) viennent de [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0). Les marchands absents de QuestieDB s'affichent avec leur zone seulement.
 - Les sources d'apprentissage et le niveau requis (`Sources.lua`, 2 195 recettes) viennent de [WhatsTraining](https://github.com/fusionpit/WhatsTraining) (licence MIT). Les fichiers du jeu donnent 1 comme niveau requis pour beaucoup de recettes apprises par un objet : UsedIn prend alors le niveau de WhatsTraining, ou n'affiche pas de niveau s'il n'en a pas.
-- `/usedin metiers` liste les métiers vus par le jeu et ceux que UsedIn a gardés, pour signaler un bug de métier.
 
 Pour mettre à jour les données : `python3 tools/gen_data.py <dossier Data de skillup-forever> Data.lua` , `python3 tools/gen_sources.py <dossier WhatsTraining> Sources.lua`, puis `python3 tools/gen_npcs.py <dossier QuestieDB> Sources.lua .` (nécessite `pip install lupa`).
+
+## Dépannage
+
+Ces commandes affichent seulement dans votre propre fenêtre de chat. Elles n'envoient rien aux autres joueurs.
+
+| Commande | Quand l'utiliser |
+|---|---|
+| `/usedin courrier` (ou `mail`) | Un de vos persos n'apparaît pas dans le panneau du courrier. Liste vos autres persos avec leur faction, leur royaume et leurs objets verrouillés, et dit pourquoi l'un d'eux est masqué. |
+| `/usedin metiers` (ou `profs`) | Un métier manque ou est faux. Liste les métiers vus par le jeu et ceux que UsedIn a gardés. Collez le résultat dans votre signalement de bug. |
 
 ## Installation
 
@@ -102,7 +113,7 @@ Pour mettre à jour les données : `python3 tools/gen_data.py <dossier Data de s
 | `Comm.lua` | Partage des profils par messages d'addon |
 | `Mail.lua` | Panneau du courrier |
 | `Home.lua` | Écran d'accueil de la fenêtre de recherche |
-| `UI.lua` | Fenêtre de recherche et fiche de l'objet |
+| `UI.lua` | Fenêtre de recherche, fiche de l'objet et onglets |
 | `Minimap.lua` | Bouton de minicarte |
 | `Options.lua` | Panneau des paramètres |
 | `Changelog.lua` | Textes de bienvenue et liste des changements par version |

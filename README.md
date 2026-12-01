@@ -15,13 +15,14 @@ Addon for **World of Warcraft: Forever**. It shows which crafting recipes use a 
   - or drag an item onto the slot on the left.
 
   When it opens, the window shows the reagents in your bags, your professions, your locked items and a few tips. Right-click the slot (or drag the item out of it) to remove it, and the "Back" button returns to the previous screen. Once an item is picked, a card shows how many you have, how many recipes use it (per profession) and which characters could use it.
+- **Window tabs** (on the right, like the bank): "Search" (the screen above, the default), "My characters" and "Guild and friends". The last two list the reagents in your bags useful to your other characters, or to your guild and friends, even away from the mailbox. Click a reagent to see its recipes.
 - **`/usedin Linen`** opens the window and searches for "Linen" right away.
 - **Where to learn**: hover a recipe in the window and the tooltip shows where to learn it (trainer and price, vendors by zone, drop, quest, required reputation).
 - **Share in chat**: Shift-click a recipe in the window to insert its link in chat. If your character doesn't know it, UsedIn adds where to get it, for example "[Recipe: …] Available: sold by a vendor (zone 1, zone 2)".
 - **Reagent protection**: before you destroy or sell a reagent that still levels a profession (known recipe in orange, yellow or green), UsedIn shows a warning and offers to buy it back. You can also lock a reagent (Alt-click in your bags, the "Lock" button in the window, or `/usedin lock [link]`): it can no longer be destroyed, it is bought back automatically if you sell it, a warning shows if you put it up at the auction house or in a trade window, and a padlock shows on its slot. Each character has its own locks: they only protect the item on that character, and the mail panel on your other characters offers it as "Wanted by …". `/usedin locks` lists the character's locked reagents. Any item can be locked (a weapon, for example) to keep it safe, but only locked reagents are offered in the mail panel.
-- **Mail panel**: next to the mailbox, UsedIn lists the reagents in your bags that are useful to your other characters of the same faction, on the same realm or a connected realm. Useful means used by a recipe they know that still gives them skill points. It also suggests recipes (scrolls, plans, formulas) to characters who have the profession and don't know them yet. Items are grouped by recipient (foldable groups), with All, My characters, Guild and Friends tabs. A click fills in the recipient and attaches the item. If a character doesn't show up, `/usedin mail` tells you why (faction, realm) and lists its locked items. The arrow at the top folds the panel into a small tab against the mailbox.
-- **Sharing with friends and guild** (on by default, one checkbox each): UsedIn exchanges professions, skill levels, known recipes and locked items with players who also run the addon. Their characters then show up in the mail panel, with the age of the data. Only online players with UsedIn answer, and nothing is sent while in an instance. The sync button at the bottom of the mail panel asks for profiles again, at most once every 5 minutes. These messages are addon messages: they never show in chat.
-- **Bag marker**: a gold gear in the top-right corner of the slot, and optionally a glowing gold frame, flag items used by at least one recipe (according to your filters).
+- **Mail panel**: next to the mailbox, UsedIn lists the reagents in your bags that are useful to your other characters of the same faction, on the same realm or a connected realm. Useful means used by a recipe they know that still gives them skill points. It also suggests recipes (scrolls, plans, formulas) to characters who have the profession and don't know them yet. Items are grouped by recipient (foldable groups), with All, My characters, Guild and Friends tabs. A click fills in the recipient and attaches the item. If a character doesn't show up, see [Troubleshooting](#troubleshooting). The arrow at the top folds the panel into a small tab against the mailbox.
+- **Sharing with friends and guild** (on by default, one checkbox each): UsedIn exchanges professions, skill levels, known recipes and locked items with players who also run the addon. Their characters then show up in the mail panel, with the age of the data. Only online players with UsedIn answer, and nothing is sent while in an instance. The sync button at the bottom of the mail panel asks for profiles again, at most once every 5 minutes. Battle.net friends also get the names of your other characters, so all of them show as friends. The guild never gets this list. These messages are addon messages: they never show in chat.
+- **Bag marker**: a gold gear in the top-right corner of the slot, and optionally a glowing gold frame, flag items used by at least one recipe (according to the tooltip filters).
 - **Minimap button**: left-click opens the window, right-click opens the settings, drag to move it. UsedIn also appears in the minimap addon menu.
 - **Languages**: English, French, German and Spanish, following the client language.
 - **Welcome and what's new**: on first launch, a window introduces the addon. After an update, it lists the changes. `/usedin welcome` and `/usedin news` open it again.
@@ -29,31 +30,34 @@ Addon for **World of Warcraft: Forever**. It shows which crafting recipes use a 
 
 ## Settings
 
-Settings are grouped in five sections: Tooltip and search, Bags, Reagent protection, Mail and sharing, Other.
+| Section | Option | Effect |
+|---|---|---|
+| Tooltip | Recipes in item tooltips | Turns the "Used in" section on or off |
+| | Number of recipes shown | Lines before "… and N more" |
+| | Only my professions | Hides recipes from professions the character doesn't have |
+| | Only learned recipes | Hides recipes not learned yet |
+| | Include all my characters | The two filters above apply to every character on the account |
+| Display (tooltip and search) | My recipes first | Recipes the active character knows come first (greyed out with "Only learned recipes", where every recipe shown is already known) |
+| | Show who can craft it | Check mark and names of the characters who know the recipe |
+| | Color by skill level | Recipe level in orange, yellow, green or grey depending on the character's skill |
+| Bags | Gold gear icon | Gear on bag items used by a recipe |
+| | Gold glow frame | Glowing gold border around the slot (off by default) |
+| | Preview | Two sample slots (a reagent, a locked reagent) that update as you check the options |
+| Reagent protection | Warn on useful reagents | Warning and buyback offer when you destroy or sell a reagent you still need |
+| | Lock: prevent destroying | A locked item cannot be destroyed (on by default) |
+| | Lock: buy back if sold | A locked item sold to a vendor is bought back right away (on by default) |
+| | Lock: auction house warning | Warning when you put a locked item up for auction, with the option to remove it (on by default) |
+| | Lock: warn when trading | Warning when you put a locked item in the trade window, with the option to remove it (on by default) |
+| | Lock shortcut in bags | Key + left-click on a bag item to lock or unlock it |
+| | Lock key | Alt (default), Ctrl, Shift or a combination. Ctrl and Shift clash with the dressing room and links |
+| Mail and sharing | Mail panel | Shows or hides the panel next to the mailbox (on by default) |
+| | Share with my guild | Exchanges profiles with guild members who have UsedIn (on by default) |
+| | Share with my friends | Same with online friends, Battle.net included (on by default) |
+| Other | Minimap button | Shows or hides the button |
 
-| Option | Effect |
-|---|---|
-| Show recipes in item tooltips | Turns the tooltip section on or off |
-| Only my professions | Hides recipes from professions the character doesn't have |
-| Only learned recipes | Hides recipes not learned yet |
-| Include all my characters | The two filters above apply to every character on the account |
-| Known recipes first | Sorts the tooltip with the active character's recipes first (greyed out when "Only my professions" is checked) |
-| Warn before destroying or selling a useful reagent | Warning and buyback offer |
-| Lock: prevent destroying | A locked item cannot be destroyed (on by default) |
-| Lock: buy back after selling to a vendor | A locked item that gets sold is bought back right away (on by default) |
-| Lock: warn at the auction house | Warning when you put a locked item up for auction, with the option to remove it (on by default) |
-| Lock: warn when trading | Warning when you put a locked item in the trade window, with the option to remove it (on by default) |
-| Lock shortcut in bags | Key + left-click on an item in your bags to lock or unlock it |
-| Lock key | Alt (default), Ctrl, Shift or a combination. Ctrl and Shift clash with the dressing room and links |
-| Show who can craft it | Check mark and names of the characters who know the recipe |
-| Color by skill level | Recipe level in orange, yellow, green or grey depending on the character's skill |
-| Recipes shown in tooltip | Number of lines before "… and N more" |
-| Mail panel | Shows or hides the panel next to the mailbox (on by default) |
-| Share my professions with my guild | Exchanges profiles with guild members who have UsedIn (on by default) |
-| Share my professions with my friends | Same with online friends, Battle.net included (on by default) |
-| Gold gear on reagents in bags | Shows or hides the gear on bag items |
-| Gold frame around reagents in bags | Adds a glowing gold border around the slot (off by default) |
-| Minimap button | Shows or hides the button |
+The three filters apply to the tooltip and the bag markers. The search window has its own filters: they start unchecked (all my characters counted) each time it opens, and never change the settings.
+
+Hover an option in the game to read what it does.
 
 For "learned recipes" to work, open each profession window once on each character. UsedIn reads the list of learned recipes there and saves it.
 
@@ -65,9 +69,17 @@ For "learned recipes" to work, open each profession window once on each characte
 - In dungeons, Forever hides some tooltip data from addons. The "Used in" section may not show then; `/usedin` still works.
 - Vendor names and positions (`Npcs.lua`, `Locales/Npcs_*.lua`) come from [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0). Vendors missing from QuestieDB show with their zone only.
 - Learning sources and required skill (`Sources.lua`, 2,195 recipes) come from [WhatsTraining](https://github.com/fusionpit/WhatsTraining) (MIT license). The game files give 1 as required skill for many recipes learned from an item: UsedIn uses the WhatsTraining level instead, or shows no level when it has none.
-- `/usedin profs` lists the professions reported by the game and those UsedIn saved, to report a profession bug.
 
 To update the data: `python3 tools/gen_data.py <skillup-forever Data folder> Data.lua`, `python3 tools/gen_sources.py <WhatsTraining folder> Sources.lua`, then `python3 tools/gen_npcs.py <QuestieDB folder> Sources.lua .` (requires `pip install lupa`).
+
+## Troubleshooting
+
+These commands only print in your own chat window. They send nothing to other players.
+
+| Command | Use it when |
+|---|---|
+| `/usedin mail` | One of your characters doesn't show in the mail panel. Lists your other characters with their faction, realm and locked items, and says why one is hidden. |
+| `/usedin profs` | A profession is missing or wrong. Lists the professions the game reports and those UsedIn saved. Paste the output in your bug report. |
 
 ## Installation
 
@@ -101,7 +113,7 @@ To update the data: `python3 tools/gen_data.py <skillup-forever Data folder> Dat
 | `Comm.lua` | Profile sharing through addon messages |
 | `Mail.lua` | Mail panel |
 | `Home.lua` | Search window home screen |
-| `UI.lua` | Search window and item card |
+| `UI.lua` | Search window, item card and tabs |
 | `Minimap.lua` | Minimap button |
 | `Options.lua` | Settings panel |
 | `Changelog.lua` | Welcome text and list of changes per version |

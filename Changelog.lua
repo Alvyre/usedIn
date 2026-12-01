@@ -50,6 +50,45 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.3",
+        enUS = {
+            "/usedin window: tabs on the right. \"My characters\" and \"Guild and friends\" list the reagents in your bags useful to them, even away from the mailbox.",
+            "Mailbox panel: a friend's character no longer shows twice (first name alone, then full name): UsedIn now sends the full character name.",
+            "Battle.net friends: all the characters of a friend's account show under \"Friends\", not only the one they play (both of you need this version).",
+            "Sharing: data received from other players is checked (names, sizes), so a forged message can't fill your saved data or show odd text.",
+            "Settings: Tooltip and Display are now separate sections, labels are shorter so none get cut off, and \"My recipes first\" is now greyed out with \"Only learned recipes\" instead of \"Only my professions\".",
+            "Settings: the filters only apply to the tooltip (and bag markers). The search window has its own filters, reset each time it opens.",
+            "Settings: the Bags section shows a live preview of a bag slot.",
+        },
+        frFR = {
+            "Fenêtre /usedin : onglets à droite. « Mes persos » et « Guilde et amis » listent les composants de vos sacs qui leur sont utiles, même loin de la boîte aux lettres.",
+            "Boîte aux lettres : un perso d'ami n'apparaît plus en double (prénom seul, puis nom complet) : UsedIn envoie maintenant le nom complet du perso.",
+            "Amis Battle.net : tous les persos du compte d'un ami apparaissent dans « Amis », pas seulement celui qu'il joue (il faut cette version des deux côtés).",
+            "Partage : les données reçues des autres joueurs sont vérifiées (noms, tailles), un message trafiqué ne peut plus remplir vos données ni afficher de texte bizarre.",
+            "Paramètres : Infobulle et Affichage sont des sections séparées, les libellés sont raccourcis pour ne plus être coupés, et « Mes recettes en premier » se grise maintenant avec « Seulement les recettes apprises » au lieu de « Seulement mes métiers ».",
+            "Paramètres : les filtres ne s'appliquent qu'à l'infobulle (et aux marqueurs des sacs). La fenêtre de recherche a ses propres filtres, remis à zéro à chaque ouverture.",
+            "Paramètres : la section Sacs montre un aperçu en direct d'une case de sac.",
+        },
+        deDE = {
+            "Fenster /usedin: Reiter rechts. „Meine Charaktere“ und „Gilde und Freunde“ zeigen die Reagenzien in deinen Taschen, die ihnen nützen, auch fern vom Briefkasten.",
+            "Briefkasten: Ein Charakter eines Freundes erscheint nicht mehr doppelt (nur Vorname, dann voller Name): UsedIn sendet jetzt den vollen Charakternamen.",
+            "Battle.net-Freunde: Alle Charaktere eines Freundeskontos erscheinen unter „Freunde“, nicht nur der gespielte (beide brauchen diese Version).",
+            "Teilen: Von anderen Spielern empfangene Daten werden geprüft (Namen, Größen), eine gefälschte Nachricht kann deine Daten nicht mehr füllen oder seltsamen Text anzeigen.",
+            "Einstellungen: Tooltip und Anzeige sind getrennte Abschnitte, kürzere Beschriftungen werden nicht mehr abgeschnitten, und „Meine Rezepte zuerst“ wird jetzt mit „Nur erlernte Rezepte“ statt „Nur meine Berufe“ ausgegraut.",
+            "Einstellungen: Die Filter gelten nur für den Tooltip (und die Taschenmarkierungen). Das Suchfenster hat eigene Filter, die bei jedem Öffnen zurückgesetzt werden.",
+            "Einstellungen: Der Abschnitt Taschen zeigt eine Live-Vorschau eines Taschenplatzes.",
+        },
+        esES = {
+            "Ventana /usedin: pestañas a la derecha. «Mis personajes» y «Hermandad y amigos» muestran los componentes de tus bolsas que les son útiles, incluso lejos del buzón.",
+            "Buzón: el personaje de un amigo ya no aparece dos veces (solo el nombre y luego el nombre completo): UsedIn ahora envía el nombre completo del personaje.",
+            "Amigos de Battle.net: todos los personajes de la cuenta de un amigo aparecen en «Amigos», no solo el que juega (ambos necesitáis esta versión).",
+            "Compartir: los datos recibidos de otros jugadores se comprueban (nombres, tamaños), un mensaje falsificado ya no puede llenar tus datos ni mostrar texto extraño.",
+            "Ajustes: Descripción y Visualización son secciones separadas, las etiquetas son más cortas para que no se corten y «Mis recetas primero» ahora se desactiva con «Solo recetas aprendidas» en lugar de «Solo mis profesiones».",
+            "Ajustes: los filtros solo se aplican a la descripción emergente (y a las marcas de las bolsas). La ventana de búsqueda tiene sus propios filtros, que se reinician al abrirla.",
+            "Ajustes: la sección Bolsas muestra una vista previa en directo de una casilla de bolsa.",
+        },
+    },
+    {
         version = "0.3.2",
         enUS = {
             "Mailbox panel: names no longer end with \"-\", nameless entries are gone, and a guildmate who is also a Battle.net friend shows once.",

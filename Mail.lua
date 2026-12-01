@@ -222,6 +222,37 @@ local function Suggestions()
     return list
 end
 
+-- Same suggestions for the /usedin window, away from the mailbox. kind: "own" (my
+-- characters) or "shared" (guild and friends). One entry per character and item, with
+-- the stacks added up. Same order as the mail panel.
+function ns.SendSuggestions(kind)
+    local out, byKey = {}, {}
+    for _, e in ipairs(Suggestions()) do
+        if (e.recipient.source == "own") == (kind == "own") then
+            local key = string.format("%s:%s:%d", e.recipient.source, e.recipient.name, e.itemID)
+            local known = byKey[key]
+            if known then
+                known.count = known.count + e.count
+            else
+                byKey[key] = e
+                table.insert(out, e)
+            end
+        end
+    end
+    return out
+end
+
+-- "Guild", "Friend" or "Guild · Friend" for a recipient.
+function ns.RecipientTag(recipient)
+    if recipient.source == "guild" then
+        return recipient.alsoFriend and string.format("%s · %s", L.MAIL_TAG_GUILD, L.MAIL_TAG_FRIEND) or L.MAIL_TAG_GUILD
+    elseif recipient.source == "friend" then
+        return L.MAIL_TAG_FRIEND
+    end
+    return ""
+end
+ns.ClassColored = ClassColored
+
 -- Prepare the mail: "Send" tab, recipient, then attachment.
 local function PrepareMail(entry)
     if MailFrameTab_OnClick and MailFrameTab2 then
@@ -667,6 +698,7 @@ end
 -- immediate = true after a click (tab, fold): no delay.
 local pendingRefresh = false
 function ns.RefreshMailPanel(immediate)
+    if ns.RefreshSendView then ns.RefreshSendView() end
     if immediate then Refresh() return end
     if pendingRefresh then return end
     pendingRefresh = true

@@ -246,15 +246,16 @@ end
 
 -- Main query --------------------------------------------------------------------
 
-local function CharsInScope()
-    if UsedInDB.settings.accountWide then
+-- filters: { onlyMyProfessions, onlyLearned, accountWide }. The settings hold the
+-- tooltip's filters (also used by the bag markers); the search window has its own.
+local function CharsInScope(f)
+    if f.accountWide then
         return UsedInDB.chars
     end
     return { [CharKey()] = CurrentChar() }
 end
 
-local function Allowed(r, chars)
-    local s = UsedInDB.settings
+local function Allowed(r, chars, s)
     if not s.onlyMyProfessions and not s.onlyLearned then return true end
     for _, c in pairs(chars) do
         local ok = true
@@ -275,13 +276,14 @@ local function ClassColoredName(c)
 end
 
 -- Account characters who know a recipe, in class color.
--- Without the "all my characters" option, only the current character counts.
-function ns.KnownBy(r)
+-- Without the "all my characters" filter, only the current character counts.
+function ns.KnownBy(r, filters)
     local names = {}
     if not UsedInDB.settings.showKnownBy then return names end
+    local accountWide = (filters or UsedInDB.settings).accountWide
     local current = CurrentChar()
     for _, c in pairs(UsedInDB.chars) do
-        if c.learned[r.key] and (UsedInDB.settings.accountWide or c == current) then
+        if c.learned[r.key] and (accountWide or c == current) then
             table.insert(names, { sort = c.name or "", text = ClassColoredName(c) })
         end
     end
@@ -308,17 +310,19 @@ function ns.QuantityOf(r, itemID)
     return 0
 end
 
-function ns.GetRecipesFor(itemID)
+-- filters: the search window's own filters, or nil for the tooltip's (the settings).
+function ns.GetRecipesFor(itemID, filters)
     local list = ns.byReagent[itemID]
     if not list then return {} end
-    local chars = CharsInScope()
+    local f = filters or UsedInDB.settings
+    local chars = CharsInScope(f)
     local result = {}
     for _, r in ipairs(list) do
-        if Allowed(r, chars) then table.insert(result, r) end
+        if Allowed(r, chars, f) then table.insert(result, r) end
     end
-    -- Option: recipes known by the active character first.
-    local s = UsedInDB.settings
-    local learned = s.knownFirst and not s.onlyMyProfessions and CurrentChar().learned
+    -- Option: recipes known by the active character first (pointless when only
+    -- learned recipes are shown).
+    local learned = UsedInDB.settings.knownFirst and not f.onlyLearned and CurrentChar().learned
     table.sort(result, function(a, b)
         if learned then
             local ka, kb = learned[a.key] and true or false, learned[b.key] and true or false

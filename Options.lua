@@ -15,11 +15,100 @@ local function ModifierLabel(mod)
     return string.format("%s+%s", table.concat(parts, "+"), L.CLICK)
 end
 
-local function AddCheckbox(cat, key, label, desc)
+local function AddCheckbox(cat, key, label, desc, onChange)
     local setting = Settings.RegisterAddOnSetting(cat, string.format("UsedIn_%s", key), key,
         UsedInDB.settings, Settings.VarType.Boolean, label, UsedInDB.settings[key])
-    setting:SetValueChangedCallback(function() ns.RefreshWindow() end)
+    setting:SetValueChangedCallback(function()
+        ns.RefreshWindow()
+        if onChange then onChange() end
+    end)
     return Settings.CreateCheckbox(cat, setting, desc)
+end
+
+-- Re-checks which options are greyed out in the open settings panel.
+local function RefreshEnabledStates()
+    local list = SettingsPanel and SettingsPanel.GetSettingsList and SettingsPanel:GetSettingsList()
+    local box = list and list.ScrollBox
+    if box and box.ForEachFrame then
+        box:ForEachFrame(function(frame)
+            if frame.EvaluateState then pcall(frame.EvaluateState, frame) end
+        end)
+    end
+end
+
+-- Bag preview (Bags section): one sample reagent slot, drawn like the bags
+-- with the current settings.
+local preview
+local PREVIEW_ITEM = 4338 -- Mageweave Cloth
+local PREVIEW_ICON = "Interface\\Icons\\INV_Fabric_Mageweave_01"
+local PREVIEW_SIZE = 44
+
+local function GetPreview()
+    if preview then return preview end
+    preview = CreateFrame("Frame")
+    preview.slots = {}
+    -- Same place and font as the other options' labels.
+    preview.label = preview:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    preview.label:SetPoint("LEFT", 37, 6)
+    preview.label:SetText(L.OPT_BAG_PREVIEW)
+    -- Right half of the row, where the checkboxes are; the slot sits in its center.
+    local area = CreateFrame("Frame", nil, preview)
+    area:SetPoint("TOPLEFT", preview, "TOP")
+    area:SetPoint("BOTTOMRIGHT")
+    local slot = CreateFrame("Frame", nil, area)
+    slot:SetSize(PREVIEW_SIZE, PREVIEW_SIZE)
+    slot:SetPoint("CENTER", 0, 4)
+    local bg = slot:CreateTexture(nil, "BACKGROUND")
+    bg:SetColorTexture(0, 0, 0, 0.8)
+    bg:SetPoint("TOPLEFT", -1, 1)
+    bg:SetPoint("BOTTOMRIGHT", 1, -1)
+    local icon = slot:CreateTexture(nil, "ARTWORK")
+    icon:SetAllPoints()
+    icon:SetTexture(C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(PREVIEW_ITEM) or PREVIEW_ICON)
+    table.insert(preview.slots, slot)
+    return preview
+end
+
+function ns.UpdateBagPreview()
+    if not (preview and ns.DecorateSlot) then return end
+    local s = UsedInDB.settings
+    for _, slot in ipairs(preview.slots) do
+        ns.DecorateSlot(slot, false, s.bagMarker, s.bagGlow)
+    end
+end
+
+-- Adds the preview row to the settings list. The row reuses the section header
+-- template (the one this panel already shows) and draws everything itself: the
+-- generic element template drew nothing in game. The list reuses its row frames, so
+-- the preview hides itself when its row frame is given to another option.
+local function AddBagPreview(layout)
+    if not (layout and layout.AddInitializer) then return end
+    local init
+    if CreateSettingsListSectionHeaderInitializer then
+        init = CreateSettingsListSectionHeaderInitializer("")
+    elseif Settings.CreateElementInitializer then
+        init = Settings.CreateElementInitializer("SettingsListElementTemplate", { name = "" })
+    end
+    if not init then return end
+    init.GetExtent = function() return 64 end
+    local baseInitFrame = init.InitFrame
+    init.InitFrame = function(self, frame)
+        if baseInitFrame then pcall(baseInitFrame, self, frame) end
+        local p = GetPreview()
+        p:SetParent(frame)
+        p:ClearAllPoints()
+        p:SetAllPoints(frame)
+        p:SetFrameLevel(frame:GetFrameLevel() + 5)
+        p:Show()
+        ns.UpdateBagPreview()
+        if not frame.usedInPreviewHook and frame.Init then
+            frame.usedInPreviewHook = true
+            hooksecurefunc(frame, "Init", function(f, initializer)
+                if initializer ~= init and preview and preview:GetParent() == f then preview:Hide() end
+            end)
+        end
+    end
+    layout:AddInitializer(init)
 end
 
 function ns.InitOptions()
@@ -40,13 +129,24 @@ function ns.InitOptions()
         local slider = Settings.CreateSliderOptions(1, 30, 1)
         slider:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
         Settings.CreateSlider(cat, lines, slider)
-        local myProfs = AddCheckbox(cat, "onlyMyProfessions", L.OPT_MY_PROFS, L.OPT_MY_PROFS_DESC)
-        AddCheckbox(cat, "onlyLearned", L.OPT_LEARNED, L.OPT_LEARNED_DESC)
+
+        -- Tooltip filters, also followed by the bag markers. The search window has its
+        -- own one-shot filters.
+        AddCheckbox(cat, "onlyMyProfessions", L.OPT_MY_PROFS, L.OPT_MY_PROFS_DESC)
+        local learned = AddCheckbox(cat, "onlyLearned", L.OPT_LEARNED, L.OPT_LEARNED_DESC, RefreshEnabledStates)
         AddCheckbox(cat, "accountWide", L.OPT_ACCOUNT, L.OPT_ACCOUNT_DESC)
+
+        -- How each recipe line looks, in the tooltip and the search window.
+        Section(L.OPT_SECTION_DISPLAY)
+        -- Greyed out with "Only learned recipes": every recipe shown is already known.
+        -- A modify predicate keeps the normal font and alignment; a parent initializer
+        -- (older clients) indents the option as a child of the filter.
         local knownFirst = AddCheckbox(cat, "knownFirst", L.OPT_KNOWN_FIRST, L.OPT_KNOWN_FIRST_DESC)
-        -- Greyed out when "Only my professions" is checked.
-        if knownFirst and myProfs and knownFirst.SetParentInitializer then
-            knownFirst:SetParentInitializer(myProfs, function() return not UsedInDB.settings.onlyMyProfessions end)
+        local function KnownFirstEnabled() return not UsedInDB.settings.onlyLearned end
+        if knownFirst and knownFirst.AddModifyPredicate then
+            knownFirst:AddModifyPredicate(KnownFirstEnabled)
+        elseif knownFirst and learned and knownFirst.SetParentInitializer then
+            knownFirst:SetParentInitializer(learned, KnownFirstEnabled)
         end
         AddCheckbox(cat, "showKnownBy", L.OPT_KNOWN_BY, L.OPT_KNOWN_BY_DESC)
         AddCheckbox(cat, "colorBySkill", L.OPT_COLOR_SKILL, L.OPT_COLOR_SKILL_DESC)
@@ -54,6 +154,7 @@ function ns.InitOptions()
         Section(L.OPT_SECTION_BAGS)
         AddCheckbox(cat, "bagMarker", L.OPT_BAG_MARKER, L.OPT_BAG_MARKER_DESC)
         AddCheckbox(cat, "bagGlow", L.OPT_BAG_GLOW, L.OPT_BAG_GLOW_DESC)
+        pcall(AddBagPreview, layout)
 
         Section(L.OPT_SECTION_PROTECT)
         AddCheckbox(cat, "warnUseful", L.OPT_WARN, L.OPT_WARN_DESC)

@@ -21,9 +21,10 @@ local function IsUsed(itemID)
     return used
 end
 
-local function UpdateButton(button, itemID)
-    -- Padlock on locked reagents (always shown).
-    local locked = itemID and ns.IsLocked(itemID)
+-- Draws the padlock, gold frame and gear on a bag slot (also used by the preview in
+-- the settings).
+function ns.DecorateSlot(button, locked, showGear, showGlow)
+    -- Padlock on locked items (always shown).
     if locked and not button.usedInLock then
         local lock = button:CreateTexture(nil, "OVERLAY", nil, 7)
         lock:SetTexture("Interface\\Buttons\\LockButton-Locked-Up")
@@ -34,11 +35,6 @@ local function UpdateButton(button, itemID)
     if button.usedInLock then
         button.usedInLock:SetShown(locked and true or false)
     end
-
-    local settings = UsedInDB and UsedInDB.settings
-    local used = settings and (settings.bagMarker or settings.bagGlow) and itemID and IsUsed(itemID)
-    local showGear = used and settings.bagMarker
-    local showGlow = used and settings.bagGlow
 
     -- Glowing gold frame around the slot.
     if showGlow and not button.usedInGlow then
@@ -77,6 +73,12 @@ local function UpdateButton(button, itemID)
     if button.usedInMarker then
         button.usedInMarker:SetShown(showGear and true or false)
     end
+end
+
+local function UpdateButton(button, itemID)
+    local settings = UsedInDB and UsedInDB.settings
+    local used = settings and (settings.bagMarker or settings.bagGlow) and itemID and IsUsed(itemID)
+    ns.DecorateSlot(button, itemID and ns.IsLocked(itemID), used and settings.bagMarker, used and settings.bagGlow)
 end
 
 local function ButtonItemID(button)
@@ -129,6 +131,7 @@ end
 
 function ns.RefreshBags()
     ns.ClearBagCache()
+    if ns.UpdateBagPreview then ns.UpdateBagPreview() end
     for frame in pairs(hooked) do
         if frame:IsShown() then UpdateFrame(frame) end
     end
