@@ -50,6 +50,21 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.5",
+        enUS = {
+            "Wish shortcut (Alt+Shift-click) on a stack in your bags: the game's split window no longer opens.",
+        },
+        frFR = {
+            "Raccourci de souhait (Maj+Alt+clic) sur une pile dans les sacs : la fenêtre de division du jeu ne s'ouvre plus.",
+        },
+        deDE = {
+            "Wunsch-Kürzel (Alt+Umschalt+Klick) auf einen Stapel in den Taschen: Das Teilen-Fenster des Spiels öffnet sich nicht mehr.",
+        },
+        esES = {
+            "Atajo de deseo (Alt+Mayús+clic) en un montón de las bolsas: ya no se abre la ventana de dividir del juego.",
+        },
+    },
+    {
         version = "0.3.4",
         enUS = {
             "New: wished items. Add an item you want from the search window (\"Wish for it\" button) or from your bags (Alt+Shift-click, can be changed in the settings). A star shows on its slot.",

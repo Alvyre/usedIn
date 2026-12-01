@@ -128,6 +128,11 @@ local function OnItemClick(button, mouse)
     if ok and itemID then
         -- Some shortcuts pick the item up: put it back.
         if GetCursorInfo() == "item" then ClearCursor() end
+        -- With Shift, the game has just opened the split window on a stack: close it.
+        -- This hook runs after the game's own click handler.
+        if IsShiftKeyDown() and StackSplitFrame and StackSplitFrame:IsShown() then
+            StackSplitFrame:Hide()
+        end
         action(itemID)
     end
 end
