@@ -7,10 +7,27 @@ local DEFAULTS = {
     onlyLearned = false,
     accountWide = true,
     maxTooltipLines = 8,
+    bagMarker = true,
+    bagGlow = false,
+    showKnownBy = true,
+    colorBySkill = true,
+    warnUseful = true,
+    lockDelete = true,
+    lockSell = true,
+    lockAuction = true,
+    lockClick = true,
+    lockModifier = "ALT",
+    knownFirst = true,
+    mailPanel = true,
+    shareGuild = true,
+    shareFriends = true,
+    minimapButton = true,
+    minimapAngle = 225,
 }
 
 ns.recipes = {}      -- toutes les recettes connues de l'addon
 ns.byKey = {}        -- clé de recette -> recette
+ns.byRecipeID = {}   -- id de recette (sort) -> recette
 ns.byReagent = {}    -- id du composant -> liste de recettes
 
 -- Une recette est identifiée par "métier:objet créé", ou "s:id de sort"
@@ -31,6 +48,7 @@ local function AddRecipe(r)
         return
     end
     ns.byKey[r.key] = r
+    if r.recipeID then ns.byRecipeID[r.recipeID] = r end
     table.insert(ns.recipes, r)
     for i = 1, #r.reagents, 2 do
         local id = r.reagents[i]
@@ -73,6 +91,8 @@ local function CurrentChar()
     end
     c.name = UnitName("player")
     c.class = select(2, UnitClass("player"))
+    c.realm = GetNormalizedRealmName and GetNormalizedRealmName() or c.realm
+    c.faction = UnitFactionGroup("player")
     return c
 end
 ns.CurrentChar = CurrentChar
@@ -105,11 +125,7 @@ function ns.ProfessionName(skillLine)
         local ok, name = pcall(C_TradeSkillUI.GetTradeSkillDisplayName, skillLine)
         if ok and name and name ~= "" then return name end
     end
-    local names = ns.ProfessionNames[skillLine]
-    if names then
-        return GetLocale() == "frFR" and names[2] or names[1]
-    end
-    return string.format("#%d", skillLine)
+    return ns.ProfessionNames[skillLine] or string.format("#%d", skillLine)
 end
 
 -- Lecture des recettes à l'ouverture d'une fenêtre de métier --------------------
@@ -173,6 +189,10 @@ local function QueueScan()
             ns.lastReported = prof
             print(string.format(L.SCANNED, count, ns.ProfessionName(prof)))
         end
+        if ok then
+            ns.RefreshBags()
+            if prof and count and count > 0 then ns.QueueProfileBroadcast() end
+        end
     end)
 end
 
@@ -210,6 +230,7 @@ end
 -- Sans l'option « tous mes personnages », seul le personnage actuel compte.
 function ns.KnownBy(r)
     local names = {}
+    if not UsedInDB.settings.showKnownBy then return names end
     local current = CurrentChar()
     for _, c in pairs(UsedInDB.chars) do
         if c.learned[r.key] and (UsedInDB.settings.accountWide or c == current) then
@@ -247,7 +268,14 @@ function ns.GetRecipesFor(itemID)
     for _, r in ipairs(list) do
         if Allowed(r, chars) then table.insert(result, r) end
     end
+    -- Option : d'abord les recettes connues du personnage actif.
+    local s = UsedInDB.settings
+    local learned = s.knownFirst and not s.onlyMyProfessions and CurrentChar().learned
     table.sort(result, function(a, b)
+        if learned then
+            local ka, kb = learned[a.key] and true or false, learned[b.key] and true or false
+            if ka ~= kb then return ka end
+        end
         if a.prof ~= b.prof then return a.prof < b.prof end
         if a.skill ~= b.skill then return a.skill < b.skill end
         return (a.item or 0) < (b.item or 0)
@@ -265,12 +293,13 @@ local DIFFICULTY = {
 }
 
 -- « Couture 75 », avec le niveau coloré selon la compétence du personnage actuel.
-function ns.ProfessionText(r)
+-- profile : personnage dont on prend le niveau (par défaut le personnage actif).
+function ns.ProfessionText(r, profile)
     local name = ns.ProfessionName(r.prof)
     if not r.skill or r.skill <= 0 then return name end
-    local rank = ns.CurrentChar().profs[r.prof]
+    local rank = (profile or ns.CurrentChar()).profs[r.prof]
     local color
-    if type(rank) == "number" and r.gray and r.gray > 0 then
+    if UsedInDB.settings.colorBySkill and type(rank) == "number" and r.gray and r.gray > 0 then
         if rank < r.skill then color = DIFFICULTY.impossible
         elseif rank < r.yellow then color = DIFFICULTY.optimal
         elseif rank < r.green then color = DIFFICULTY.medium
@@ -345,12 +374,27 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         end
         UsedInDB.chars = UsedInDB.chars or {}
         UsedInDB.scanned = UsedInDB.scanned or {}
+        UsedInDB.locked = UsedInDB.locked or {}
+        UsedInDB.remote = UsedInDB.remote or {}
+        UsedInDB.mailUI = UsedInDB.mailUI or {}
+        UsedInDB.mailUI.folded = UsedInDB.mailUI.folded or {}
         BuildIndex()
     elseif event == "PLAYER_LOGIN" then
+        -- Anciennes versions : verrous communs au compte. On les donne au premier perso connecté.
+        if next(UsedInDB.locked) then
+            local me = CurrentChar()
+            me.locked = me.locked or {}
+            for itemID in pairs(UsedInDB.locked) do me.locked[itemID] = true end
+            wipe(UsedInDB.locked)
+        end
         UpdateProfessions()
         if ns.InitOptions then ns.InitOptions() end
+        ns.InitBags()
+        ns.UpdateMinimapButton()
     elseif event == "SKILL_LINES_CHANGED" then
         UpdateProfessions()
+        ns.RefreshBags()
+        ns.QueueProfileBroadcast()
     elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_LIST_UPDATE" then
         QueueScan()
     end
@@ -363,6 +407,17 @@ SlashCmdList.USEDIN = function(msg)
     msg = strtrim(msg or "")
     if msg == "options" or msg == "config" then
         if ns.OpenOptions then ns.OpenOptions() end
+    elseif msg == "locks" or msg == "lock" then
+        ns.ShowLockedList()
+    elseif msg:match("^lock ") or msg:match("^unlock ") then
+        local itemID = ns.ItemIDFromText(msg) or tonumber(msg:match("%d+$") or "")
+        if itemID then ns.SetLocked(itemID, msg:match("^lock ") ~= nil) end
+    elseif msg == "mail" or msg == "courrier" then
+        ns.MailDebug()
+    elseif msg == "welcome" or msg == "bienvenue" then
+        ns.ShowWelcome()
+    elseif msg == "news" or msg == "nouveautes" or msg == "nouveautés" then
+        ns.ShowNews()
     elseif msg == "help" or msg == "aide" then
         print(L.HELP)
     else

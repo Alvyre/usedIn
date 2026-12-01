@@ -42,20 +42,34 @@ local function GetRow(i)
     row.text:SetWordWrap(false)
 
     row:SetScript("OnEnter", function(self)
-        if not self.itemID then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetItemByID(self.itemID)
+        if self.itemID then
+            GameTooltip:SetItemByID(self.itemID)
+        elseif self.recipe and self.recipe.recipeID then
+            GameTooltip:SetSpellByID(self.recipe.recipeID) -- enchantements : pas d'objet créé
+        else
+            return
+        end
         if self.knownBy and #self.knownBy > 0 then
             GameTooltip:AddLine(string.format(L.LEARNED_BY, table.concat(self.knownBy, ", ")), 0.4, 0.8, 1)
+        end
+        if self.recipe then
+            ns.AddLearnSection(GameTooltip, self.recipe)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L.SHARE_HINT, 0.5, 0.5, 0.5)
         end
         GameTooltip:Show()
     end)
     row:SetScript("OnLeave", function() GameTooltip:Hide() end)
     row:SetScript("OnClick", function(self)
-        if not self.itemID then return end
+        if not self.itemID and not self.recipe then return end
         if IsModifiedClick("CHATLINK") then
-            local _, link = C_Item.GetItemInfo(self.itemID)
-            if link then ChatEdit_InsertLink(link) end
+            if self.recipe then
+                ns.ShareRecipe(self.recipe)
+            elseif self.itemID then
+                local _, link = C_Item.GetItemInfo(self.itemID)
+                if link then ChatEdit_InsertLink(link) end
+            end
         elseif self.selectable then
             ns.ShowItem(self.itemID)
         end
@@ -72,6 +86,7 @@ local function SetRows(entries)
         row.itemID = e.itemID
         row.selectable = e.selectable
         row.knownBy = e.knownBy
+        row.recipe = e.recipe
         row.icon:SetTexture(e.icon or ItemIcon(e.itemID))
         row.text:SetText(e.text or "")
         row.right:SetText(e.right or "")
@@ -88,8 +103,99 @@ local function SetHeader(itemID, text)
     win.header:SetText(text or "")
 end
 
+-- Mise en page : la fiche de l'objet (si affichée) pousse les filtres et la liste vers le bas.
+local FILTERS_Y, DETAILS_H = -80, 74
+local function ApplyLayout(hasDetails)
+    local y = hasDetails and (FILTERS_Y - DETAILS_H) or FILTERS_Y
+    win.details:SetShown(hasDetails)
+    win.checks[1]:ClearAllPoints()
+    win.checks[1]:SetPoint("TOPLEFT", 12, y)
+    for _, col in ipairs(win.cols) do
+        col.fs:ClearAllPoints()
+        col.fs:SetPoint("TOPLEFT", win, col.anchor, col.x, y - 30)
+    end
+    win.scroll:ClearAllPoints()
+    win.scroll:SetPoint("TOPLEFT", 12, y - 46)
+    win.scroll:SetPoint("BOTTOMRIGHT", -30, 10)
+end
+
+-- Écran d'accueil (rien de cherché) ou liste de résultats.
+local function ShowHome(show)
+    win.home:SetShown(show)
+    for _, cb in ipairs(win.checks) do cb:SetShown(not show) end
+    for _, col in ipairs(win.cols) do col.fs:SetShown(not show) end
+    win.scroll:SetShown(not show)
+    if show then
+        ApplyLayout(false)
+        ns.RefreshHome()
+    end
+end
+
+-- Fiche de l'objet : quantité, verrou, compteurs, métiers, persos intéressés.
+local function UpdateDetails(itemID)
+    local all = ns.byReagent[itemID] or {}
+    local known, byProf, profOrder = 0, {}, {}
+    for _, r in ipairs(all) do
+        for _, c in pairs(UsedInDB.chars) do
+            if c.learned and c.learned[r.key] then known = known + 1; break end
+        end
+        if not byProf[r.prof] then
+            byProf[r.prof] = 0
+            table.insert(profOrder, r.prof)
+        end
+        byProf[r.prof] = byProf[r.prof] + 1
+    end
+    table.sort(profOrder, function(a, b) return byProf[a] > byProf[b] end)
+
+    local bags = C_Item.GetItemCount(itemID) or 0
+    local total = C_Item.GetItemCount(itemID, true) or bags
+    local line1 = string.format(L.DETAIL_COUNT, total, bags, total - bags)
+    if ns.IsLocked(itemID) then
+        line1 = string.format("%s  |cffe8c35a%s|r", line1, L.DETAIL_LOCKED)
+    end
+    win.details.line1:SetText(line1)
+    win.details.line2:SetText(string.format(L.DETAIL_STATS, #all, known, #ns.SkillUpRecipes(itemID)))
+
+    local profs = {}
+    for _, prof in ipairs(profOrder) do
+        table.insert(profs, string.format("%s %d", ns.ProfessionName(prof), byProf[prof]))
+    end
+    win.details.line3:SetText(#profs > 0 and string.format(L.DETAIL_BY_PROF, table.concat(profs, ", ")) or "")
+
+    local useful = {}
+    for i, u in ipairs(ns.UsefulTo and ns.UsefulTo(itemID) or {}) do
+        if i > 4 then
+            table.insert(useful, "…")
+            break
+        end
+        table.insert(useful, string.format("%s (%s)", u.name, u.reason))
+    end
+    win.details.line4:SetText(#useful > 0 and string.format(L.DETAIL_USEFUL, table.concat(useful, ", ")) or "")
+end
+
+-- Historique pour le bouton « Précédent » : objet affiché, liste des verrouillés ou
+-- recherche en cours (texte vide = accueil).
+local history, restoring = {}, false
+
+local function UpdateBackButton()
+    if win then win.back:SetEnabled(#history > 0) end
+end
+
+local function PushState()
+    if restoring or not win then return end
+    table.insert(history, {
+        item = win.currentItem,
+        locks = win.showingLocks,
+        text = win.search:GetText(),
+    })
+    if #history > 30 then table.remove(history, 1) end
+    UpdateBackButton()
+end
+
 -- Affiche les recettes qui utilisent un objet.
 function ns.ShowItem(itemID)
+    -- Nouvel objet (pas un simple rafraîchissement) : on retient l'écran précédent.
+    if win and itemID ~= win.currentItem then PushState() end
     ns.ShowWindow()
     win.currentItem = itemID
     local _, link = C_Item.GetItemInfo(itemID)
@@ -111,9 +217,50 @@ function ns.ShowItem(itemID)
             right = right,
             chars = ns.ShortNames(known, 3),
             knownBy = known,
+            recipe = r,
         })
     end
     SetRows(entries)
+    ShowHome(false)
+    UpdateDetails(itemID)
+    ApplyLayout(true)
+    ns.UpdateLockButton()
+end
+
+-- Liste des composants verrouillés (clic : voir ses recettes).
+function ns.ShowLockedList()
+    if win and not win.showingLocks then PushState() end
+    ns.ShowWindow()
+    win.currentItem = nil
+    win.search:SetText("")
+    local list = ns.LockedItems()
+    SetHeader(nil, string.format(L.LOCKED_LIST, #list))
+    local entries = {}
+    for _, itemID in ipairs(list) do
+        local name, link = C_Item.GetItemInfo(itemID)
+        if not name then C_Item.RequestLoadItemDataByID(itemID) end
+        table.insert(entries, {
+            itemID = itemID,
+            selectable = true,
+            text = link or string.format("item:%d", itemID),
+            right = string.format(L.RECIPES, #ns.GetRecipesFor(itemID)),
+        })
+    end
+    SetRows(entries)
+    win.showingLocks = true
+    ShowHome(false)
+    ApplyLayout(false)
+    ns.UpdateLockButton()
+end
+
+function ns.UpdateLockButton()
+    if not win then return end
+    if win.currentItem then
+        win.showingLocks = false
+        win.lockButton:SetText(ns.IsLocked(win.currentItem) and L.UNLOCK or L.LOCK)
+    else
+        win.lockButton:SetText(string.format(L.LOCKED_BUTTON, #ns.LockedItems()))
+    end
 end
 
 -- Recherche par nom ou lien.
@@ -124,12 +271,22 @@ local function Search(text)
         return
     end
     win.currentItem = nil
+    win.showingLocks = false
     local found = ns.FindReagentsByName(text)
     if #found == 1 then
         ns.ShowItem(found[1])
         return
     end
-    SetHeader(nil, (#found == 0 and strtrim(text or "") ~= "") and L.NOT_FOUND or "")
+    if strtrim(text or "") == "" then
+        SetHeader(nil, "")
+        SetRows({})
+        ShowHome(true)
+        ns.UpdateLockButton()
+        return
+    end
+    ShowHome(false)
+    ApplyLayout(false)
+    SetHeader(nil, #found == 0 and L.NOT_FOUND or "")
     local entries = {}
     for _, fid in ipairs(found) do
         table.insert(entries, {
@@ -140,6 +297,36 @@ local function Search(text)
         })
     end
     SetRows(entries)
+    ns.UpdateLockButton()
+end
+
+-- Retire l'objet affiché et revient à l'accueil.
+local function ClearItem()
+    if not (win.currentItem or win.showingLocks or win.search:GetText() ~= "") then return end
+    PushState()
+    win.currentItem = nil
+    win.showingLocks = false
+    win.search:SetText("")
+    Search("")
+end
+
+local function GoBack()
+    local state = table.remove(history)
+    if not state then return end
+    restoring = true
+    if state.item then
+        win.search:SetText(state.text or "")
+        ns.ShowItem(state.item)
+    elseif state.locks then
+        ns.ShowLockedList()
+    else
+        win.currentItem = nil
+        win.showingLocks = false
+        win.search:SetText(state.text or "")
+        Search(state.text or "")
+    end
+    restoring = false
+    UpdateBackButton()
 end
 
 local function ReceiveCursorItem()
@@ -153,7 +340,7 @@ end
 
 local function CreateWindow()
     win = CreateFrame("Frame", "UsedInFrame", UIParent, "BasicFrameTemplateWithInset")
-    win:SetSize(600, 480)
+    win:SetSize(640, 580)
     win:SetPoint("CENTER")
     win:SetMovable(true)
     win:EnableMouse(true)
@@ -179,13 +366,23 @@ local function CreateWindow()
     win.slotIcon = slot:CreateTexture(nil, "ARTWORK")
     win.slotIcon:SetAllPoints()
     slot:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
-    slot:RegisterForClicks("LeftButtonUp")
+    slot:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    slot:RegisterForDrag("LeftButton")
     slot:SetScript("OnReceiveDrag", ReceiveCursorItem)
-    slot:SetScript("OnClick", ReceiveCursorItem)
+    -- Clic gauche : déposer l'objet tenu. Clic droit : retirer l'objet affiché.
+    slot:SetScript("OnClick", function(_, button)
+        if button == "RightButton" then ClearItem() else ReceiveCursorItem() end
+    end)
+    -- Glisser l'objet hors de la case le retire aussi.
+    slot:SetScript("OnDragStart", function()
+        if win.currentItem and not GetCursorInfo() then ClearItem() end
+    end)
     slot:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         if win.currentItem then
             GameTooltip:SetItemByID(win.currentItem)
+            GameTooltip:AddLine(" ")
+            GameTooltip:AddLine(L.SLOT_CLEAR_HINT, 0.5, 0.5, 0.5, true)
         else
             GameTooltip:SetText(L.DROP_HINT)
         end
@@ -193,12 +390,40 @@ local function CreateWindow()
     end)
     slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
+    -- Bouton : verrouiller l'objet affiché, ou ouvrir la liste des objets verrouillés.
+    local lockButton = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    lockButton:SetSize(120, 22)
+    lockButton:SetPoint("TOPRIGHT", -12, -32)
+    lockButton:SetScript("OnClick", function()
+        if win.currentItem then
+            ns.ToggleLocked(win.currentItem)
+        else
+            ns.ShowLockedList()
+        end
+    end)
+    lockButton:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(L.LOCK_HELP, 1, 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    lockButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    win.lockButton = lockButton
+
+    -- Bouton « Précédent » : revient à l'écran d'avant (objet, liste ou accueil).
+    local back = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
+    back:SetSize(90, 22)
+    back:SetPoint("RIGHT", lockButton, "LEFT", -6, 0)
+    back:SetText(L.BACK)
+    back:SetScript("OnClick", GoBack)
+    back:Disable()
+    win.back = back
+
     -- Champ de recherche : nom d'objet, ou lien collé par Maj+clic.
     local search = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
     search:SetAutoFocus(false)
     search:SetHeight(22)
     search:SetPoint("TOPLEFT", slot, "TOPRIGHT", 14, 0)
-    search:SetPoint("RIGHT", win, "RIGHT", -16, 0)
+    search:SetPoint("RIGHT", back, "LEFT", -10, 0)
     search:SetScript("OnEnterPressed", function(self) Search(self:GetText()); self:ClearFocus() end)
     search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     search:SetScript("OnTextChanged", function(self, userInput)
@@ -253,12 +478,14 @@ local function CreateWindow()
     end
 
     -- En-têtes de colonnes, en doré comme dans l'interface du jeu.
+    win.cols = {}
     local function Header(text, anchorPoint, x, width)
         local fs = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         fs:SetPoint("TOPLEFT", win, anchorPoint, x, -110)
         if width then fs:SetWidth(width) end
         fs:SetJustifyH("LEFT")
         fs:SetText(text)
+        table.insert(win.cols, { fs = fs, anchor = anchorPoint, x = x })
         return fs
     end
     Header(L.COL_RECIPE, "TOPLEFT", 38, nil)
@@ -274,6 +501,34 @@ local function CreateWindow()
     scroll:SetScrollChild(content)
     scroll:SetScript("OnSizeChanged", function(self, w) content:SetWidth(w) end)
     win.scroll, win.content = scroll, content
+
+    -- Fiche de l'objet affiché.
+    local details = CreateFrame("Frame", nil, win, "BackdropTemplate")
+    details:SetPoint("TOPLEFT", 12, FILTERS_Y + 2)
+    details:SetPoint("RIGHT", -12, 0)
+    details:SetHeight(DETAILS_H - 6)
+    details:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Buttons\\WHITE8x8", edgeSize = 1 })
+    details:SetBackdropColor(0.1, 0.075, 0.05, 0.9)
+    details:SetBackdropBorderColor(0.23, 0.17, 0.09, 1)
+    local previous
+    for i = 1, 4 do
+        local fs = details:CreateFontString(nil, "OVERLAY", i == 2 and "GameFontHighlightSmall" or "GameFontDisableSmall")
+        if previous then
+            fs:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -3)
+        else
+            fs:SetPoint("TOPLEFT", 8, -6)
+        end
+        fs:SetPoint("RIGHT", -8, 0)
+        fs:SetJustifyH("LEFT")
+        fs:SetWordWrap(false)
+        if i ~= 2 then fs:SetTextColor(0.75, 0.68, 0.55) end
+        details[string.format("line%d", i)] = fs
+        previous = fs
+    end
+    details:Hide()
+    win.details = details
+
+    ns.CreateHome(win)
 
     -- Rafraîchit l'affichage quand le jeu reçoit les noms d'objets manquants.
     win:RegisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -307,11 +562,28 @@ function ns.ShowWindow(text)
     if text and text ~= "" then
         win.search:SetText(text)
         Search(text)
+    elseif not win.currentItem and not win.showingLocks and win.search:GetText() == "" then
+        ShowHome(true)
     end
 end
 
+function ns.ToggleWindow()
+    if win and win:IsShown() then win:Hide() else ns.ShowWindow() end
+end
+
+-- Appelée quand un réglage change : met à jour la fenêtre, les sacs et le bouton.
 function ns.RefreshWindow()
+    ns.RefreshBags()
+    ns.UpdateMinimapButton()
+    ns.RefreshMailPanel()
+    ns.QueueProfileBroadcast()
     if not (win and win:IsShown()) then return end
     for _, cb in ipairs(win.checks) do cb:SetChecked(UsedInDB.settings[cb.key]) end
-    if win.currentItem then ns.ShowItem(win.currentItem) else Search(win.search:GetText()) end
+    if win.currentItem then
+        ns.ShowItem(win.currentItem)
+    elseif win.showingLocks then
+        ns.ShowLockedList()
+    else
+        Search(win.search:GetText())
+    end
 end

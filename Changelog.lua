@@ -1,0 +1,131 @@
+local _, ns = ...
+
+-- Textes de la fenêtre de bienvenue (premier lancement) et de « Quoi de neuf »
+-- (après une mise à jour). Les versions vont de la plus récente à la plus ancienne.
+-- Pour une nouvelle version : ajouter une entrée en tête de ns.Changelog et changer
+-- ## Version dans UsedIn.toc.
+
+local WELCOME = {
+    enUS = {
+        "UsedIn shows which crafting recipes use your items.",
+        "|cffffd100Tooltip|r: hover an item to see the recipes that use it, with the profession, the level and who can craft it.",
+        "|cffffd100/usedin|r: search window. Type a name, Shift-click an item or drag it onto the slot. Hover a recipe to see where to learn it, Shift-click it to share it in chat.",
+        "|cffffd100Bags|r: a gold gear marks items used by a recipe.",
+        "|cffffd100Protection|r: UsedIn warns you before you destroy or sell a reagent that still levels a profession. Alt-click an item in your bags to lock it.",
+        "|cffffd100Mailbox|r: a panel suggests what to send to your other characters, your friends and your guild.",
+        "|cffffd100First step|r: open each profession window once on each character, so UsedIn learns your recipes.",
+        "Right-click the minimap button for the settings.",
+    },
+    frFR = {
+        "UsedIn indique dans quelles recettes d'artisanat vos objets sont utilisés.",
+        "|cffffd100Infobulle|r : survolez un objet pour voir les recettes qui l'utilisent, avec le métier, le niveau et qui peut les fabriquer.",
+        "|cffffd100/usedin|r : fenêtre de recherche. Tapez un nom, faites Maj+clic sur un objet ou glissez-le dans la case. Survolez une recette pour savoir où l'apprendre, Maj+clic pour la partager dans le chat.",
+        "|cffffd100Sacs|r : un engrenage doré signale les objets utilisés par une recette.",
+        "|cffffd100Protection|r : UsedIn vous avertit avant de détruire ou vendre un composant qui fait encore monter un métier. Alt+clic sur un objet des sacs pour le verrouiller.",
+        "|cffffd100Boîte aux lettres|r : un panneau propose quoi envoyer à vos autres persos, vos amis et votre guilde.",
+        "|cffffd100Première chose à faire|r : ouvrez une fois la fenêtre de chaque métier sur chaque perso, pour que UsedIn enregistre vos recettes.",
+        "Clic droit sur le bouton de la minicarte pour les paramètres.",
+    },
+    deDE = {
+        "UsedIn zeigt, in welchen Berufsrezepten deine Gegenstände verwendet werden.",
+        "|cffffd100Tooltip|r: Fahre über einen Gegenstand, um die Rezepte zu sehen, die ihn verwenden, mit Beruf, Stufe und wer sie herstellen kann.",
+        "|cffffd100/usedin|r: Suchfenster. Gib einen Namen ein, Shift-Klick auf einen Gegenstand oder zieh ihn in das Feld. Fahre über ein Rezept, um zu sehen, wo man es lernt, Shift-Klick teilt es im Chat.",
+        "|cffffd100Taschen|r: Ein goldenes Zahnrad markiert Gegenstände, die ein Rezept verwendet.",
+        "|cffffd100Schutz|r: UsedIn warnt dich, bevor du ein Reagenz zerstörst oder verkaufst, das noch einen Beruf steigert. Alt-Klick auf einen Gegenstand in den Taschen sperrt ihn.",
+        "|cffffd100Briefkasten|r: Ein Fenster schlägt vor, was du deinen anderen Charakteren, Freunden und deiner Gilde schicken kannst.",
+        "|cffffd100Zuerst|r: Öffne jedes Berufsfenster einmal auf jedem Charakter, damit UsedIn deine Rezepte kennt.",
+        "Rechtsklick auf den Minikarten-Button öffnet die Einstellungen.",
+    },
+    esES = {
+        "UsedIn indica en qué recetas de profesión se usan tus objetos.",
+        "|cffffd100Descripción emergente|r: pasa el ratón por un objeto para ver las recetas que lo usan, con la profesión, el nivel y quién puede fabricarlas.",
+        "|cffffd100/usedin|r: ventana de búsqueda. Escribe un nombre, haz Mayús+clic en un objeto o arrástralo a la casilla. Pasa el ratón por una receta para ver dónde aprenderla, Mayús+clic para compartirla en el chat.",
+        "|cffffd100Bolsas|r: un engranaje dorado marca los objetos que usa alguna receta.",
+        "|cffffd100Protección|r: UsedIn te avisa antes de destruir o vender un componente que aún sube una profesión. Alt+clic en un objeto de las bolsas para bloquearlo.",
+        "|cffffd100Buzón|r: un panel sugiere qué enviar a tus otros personajes, a tus amigos y a tu hermandad.",
+        "|cffffd100Primer paso|r: abre una vez la ventana de cada profesión con cada personaje, para que UsedIn conozca tus recetas.",
+        "Clic derecho en el botón del minimapa para los ajustes.",
+    },
+}
+
+ns.Changelog = {
+    {
+        version = "0.2.0",
+        enUS = {
+            "English, French, German and Spanish.",
+            "Where to learn each recipe, with vendor names and coordinates.",
+            "Share a recipe in chat with Shift-click, with where to get it.",
+            "Who can craft each recipe, and level colors.",
+            "Gold gear (and optional gold frame) on reagents in your bags.",
+            "Minimap button.",
+            "Warning before destroying or selling a useful reagent.",
+            "Per-character locks: protection when destroying, selling to a vendor and at the auction house.",
+            "Mailbox panel: reagents and recipes to send to your characters, friends and guild.",
+            "Profile sharing with friends and guild, with a sync button.",
+            "Settings grouped in sections.",
+            "/usedin window: a home screen (bag reagents, professions, locked items, tips) and an item card (counts, recipes per profession, who else can use it).",
+        },
+        frFR = {
+            "Anglais, français, allemand et espagnol.",
+            "Où apprendre chaque recette, avec le nom et les coordonnées des marchands.",
+            "Partage d'une recette dans le chat par Maj+clic, avec l'endroit où l'obtenir.",
+            "Qui peut fabriquer chaque recette, et couleurs selon le niveau.",
+            "Engrenage doré (et cadre doré en option) sur les composants des sacs.",
+            "Bouton de minicarte.",
+            "Avertissement avant de détruire ou vendre un composant utile.",
+            "Verrous propres à chaque perso : protection contre la destruction, la vente au marchand et à l'hôtel des ventes.",
+            "Panneau de la boîte aux lettres : composants et recettes à envoyer à vos persos, amis et guilde.",
+            "Partage des profils avec amis et guilde, avec un bouton de synchro.",
+            "Paramètres rangés en sections.",
+            "Fenêtre /usedin : écran d'accueil (composants des sacs, métiers, objets verrouillés, astuces) et fiche de l'objet (quantités, recettes par métier, à qui il est utile).",
+        },
+        deDE = {
+            "Englisch, Französisch, Deutsch und Spanisch.",
+            "Wo man jedes Rezept lernt, mit Händlernamen und Koordinaten.",
+            "Rezept per Shift-Klick im Chat teilen, mit Bezugsquelle.",
+            "Wer jedes Rezept herstellen kann, und Farben nach Stufe.",
+            "Goldenes Zahnrad (und optional goldener Rahmen) auf Reagenzien in den Taschen.",
+            "Minikarten-Button.",
+            "Warnung vor dem Zerstören oder Verkaufen eines nützlichen Reagenzes.",
+            "Sperren pro Charakter: Schutz beim Zerstören, beim Verkauf an Händler und im Auktionshaus.",
+            "Briefkasten-Fenster: Reagenzien und Rezepte für deine Charaktere, Freunde und Gilde.",
+            "Profile mit Freunden und Gilde teilen, mit Sync-Button.",
+            "Einstellungen in Abschnitten.",
+            "Fenster /usedin: Startseite (Reagenzien in den Taschen, Berufe, gesperrte Gegenstände, Tipps) und Gegenstandsübersicht (Mengen, Rezepte pro Beruf, wem er nützt).",
+        },
+        esES = {
+            "Inglés, francés, alemán y español.",
+            "Dónde aprender cada receta, con nombre y coordenadas de los mercaderes.",
+            "Compartir una receta en el chat con Mayús+clic, con dónde conseguirla.",
+            "Quién puede fabricar cada receta, y colores según el nivel.",
+            "Engranaje dorado (y marco dorado opcional) en los componentes de las bolsas.",
+            "Botón del minimapa.",
+            "Aviso antes de destruir o vender un componente útil.",
+            "Bloqueos por personaje: protección al destruir, al vender a un mercader y en la casa de subastas.",
+            "Panel del buzón: componentes y recetas para enviar a tus personajes, amigos y hermandad.",
+            "Compartir perfiles con amigos y hermandad, con botón de sincronización.",
+            "Ajustes agrupados en secciones.",
+            "Ventana /usedin: pantalla de inicio (componentes de las bolsas, profesiones, objetos bloqueados, consejos) y ficha del objeto (cantidades, recetas por profesión, a quién le sirve).",
+        },
+    },
+}
+
+local function Localized(t)
+    local locale = GetLocale()
+    if locale == "esMX" then locale = "esES" end
+    return t[locale] or t.enUS
+end
+
+function ns.WelcomeLines()
+    return Localized(WELCOME)
+end
+
+-- Entrées plus récentes que la version « since » (toutes si since est nil).
+function ns.ChangesSince(since)
+    local list = {}
+    for _, entry in ipairs(ns.Changelog) do
+        if since and entry.version == since then break end
+        table.insert(list, { version = entry.version, lines = Localized(entry) })
+    end
+    return list
+end

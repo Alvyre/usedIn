@@ -1,48 +1,80 @@
 # UsedIn
 
-Addon pour **World of Warcraft: Forever**. Il indique dans quelles recettes d'artisanat un composant est utilisé.
+**English** · [Français](README.fr.md)
 
-## Fonctions
+Addon for **World of Warcraft: Forever**. It shows which crafting recipes use a reagent.
 
-- **Infobulle** : survolez un objet, la section « Utilisé dans » liste les recettes, le métier et le niveau requis.
-- **`/usedin`** ouvre la fenêtre de recherche :
-  - tapez un nom d'objet (ou une partie) ;
-  - ou cliquez dans le champ puis Maj+clic sur un objet de vos sacs pour coller son lien ;
-  - ou glissez un objet dans la case à gauche.
-- **`/usedin Lin`** ouvre la fenêtre et cherche directement « Lin ».
-- **`/usedin options`** ouvre les paramètres (aussi dans Échap > Options > AddOns > UsedIn).
+## Features
 
-## Paramètres
+- **Tooltip**: hover an item and the "Used in" section lists the recipes, their profession and the required skill.
+- **`/usedin`** opens the search window:
+  - type an item name (or part of it);
+  - or click in the field, then Shift-click an item in your bags to paste its link;
+  - or drag an item onto the slot on the left.
 
-| Option | Effet |
+  When it opens, the window shows the reagents in your bags, your professions, your locked items and a few tips. Right-click the slot (or drag the item out of it) to remove it, and the "Back" button returns to the previous screen. Once an item is picked, a card shows how many you have, how many recipes use it (per profession) and which characters could use it.
+- **`/usedin Linen`** opens the window and searches for "Linen" right away.
+- **Where to learn**: hover a recipe in the window and the tooltip shows where to learn it (trainer and price, vendors by zone, drop, quest, required reputation).
+- **Share in chat**: Shift-click a recipe in the window to insert its link in chat. If your character doesn't know it, UsedIn adds where to get it, for example "[Recipe: …] Available: sold by a vendor (zone 1, zone 2)".
+- **Reagent protection**: before you destroy or sell a reagent that still levels a profession (known recipe in orange, yellow or green), UsedIn shows a warning and offers to buy it back. You can also lock a reagent (Alt-click in your bags, the "Lock" button in the window, or `/usedin lock [link]`): it can no longer be destroyed, it is bought back automatically if you sell it, a warning shows if you put it up at the auction house, and a padlock shows on its slot. Each character has its own locks: they only protect the item on that character, and the mail panel on your other characters offers it as "Wanted by …". `/usedin locks` lists the character's locked reagents.
+- **Mail panel**: next to the mailbox, UsedIn lists the reagents in your bags that are useful to your other characters of the same faction, on the same realm or a connected realm. Useful means used by a recipe they know that still gives them skill points. It also suggests recipes (scrolls, plans, formulas) to characters who have the profession and don't know them yet. Items are grouped by recipient (foldable groups), with All, My characters, Guild and Friends tabs. A click fills in the recipient and attaches the item. If a character doesn't show up, `/usedin mail` tells you why (faction, realm) and lists its locked items. The arrow at the top folds the panel into a small tab against the mailbox.
+- **Sharing with friends and guild** (on by default, one checkbox each): UsedIn exchanges professions, skill levels, known recipes and locked items with players who also run the addon. Their characters then show up in the mail panel, with the age of the data. Only online players with UsedIn answer, and nothing is sent while in an instance. The sync button at the bottom of the mail panel asks for profiles again, at most once every 5 minutes. These messages are addon messages: they never show in chat.
+- **Bag marker**: a gold gear in the top-right corner of the slot, and optionally a glowing gold frame, flag items used by at least one recipe (according to your filters).
+- **Minimap button**: left-click opens the window, right-click opens the settings, drag to move it. UsedIn also appears in the minimap addon menu.
+- **Languages**: English, French, German and Spanish, following the client language.
+- **Welcome and what's new**: on first launch, a window introduces the addon. After an update, it lists the changes. `/usedin welcome` and `/usedin news` open it again.
+- **`/usedin options`** opens the settings (also under Esc > Options > AddOns > UsedIn).
+
+## Settings
+
+Settings are grouped in five sections: Tooltip and search, Bags, Reagent protection, Mail and sharing, Other.
+
+| Option | Effect |
 |---|---|
-| Afficher les recettes dans l'infobulle | Active ou coupe la section dans l'infobulle |
-| Seulement mes métiers | Masque les recettes des métiers que le personnage n'a pas |
-| Seulement les recettes apprises | Masque les recettes non apprises |
-| Inclure tous mes personnages | Les deux filtres précédents valent pour tous les personnages du compte |
-| Recettes affichées dans l'infobulle | Nombre de lignes avant « ... et N autres » |
+| Show recipes in item tooltips | Turns the tooltip section on or off |
+| Only my professions | Hides recipes from professions the character doesn't have |
+| Only learned recipes | Hides recipes not learned yet |
+| Include all my characters | The two filters above apply to every character on the account |
+| Known recipes first | Sorts the tooltip with the active character's recipes first (greyed out when "Only my professions" is checked) |
+| Warn before destroying or selling a useful reagent | Warning and buyback offer |
+| Lock: prevent destroying | A locked item cannot be destroyed (on by default) |
+| Lock: buy back after selling to a vendor | A locked item that gets sold is bought back right away (on by default) |
+| Lock: warn at the auction house | Warning when you put a locked item up for auction, with the option to remove it (on by default) |
+| Lock shortcut in bags | Key + left-click on an item in your bags to lock or unlock it |
+| Lock key | Alt (default), Ctrl, Shift or a combination. Ctrl and Shift clash with the dressing room and links |
+| Show who can craft it | Check mark and names of the characters who know the recipe |
+| Color by skill level | Recipe level in orange, yellow, green or grey depending on the character's skill |
+| Recipes shown in tooltip | Number of lines before "… and N more" |
+| Mail panel | Shows or hides the panel next to the mailbox (on by default) |
+| Share my professions with my guild | Exchanges profiles with guild members who have UsedIn (on by default) |
+| Share my professions with my friends | Same with online friends, Battle.net included (on by default) |
+| Gold gear on reagents in bags | Shows or hides the gear on bag items |
+| Gold frame around reagents in bags | Adds a glowing gold border around the slot (off by default) |
+| Minimap button | Shows or hides the button |
 
-Pour que « recettes apprises » fonctionne, ouvrez une fois la fenêtre de chaque métier sur chaque personnage. UsedIn y lit la liste des recettes apprises et l'enregistre.
+For "learned recipes" to work, open each profession window once on each character. UsedIn reads the list of learned recipes there and saves it.
 
-## Données
+## Data
 
-- `Data.lua` contient les 2 509 recettes du client Forever (build 1.60.1.71139), nouveautés de Forever, enchantements et poisons compris. Elles viennent de [SkillUp Forever](https://github.com/cjber/skillup-forever) (licence GPL-3.0), qui les extrait des fichiers du jeu.
-- Le niveau de chaque recette prend la couleur de difficulté du jeu (rouge, orange, jaune, vert, gris) selon la compétence du personnage.
-- Si une recette manque, UsedIn l'ajoute quand vous ouvrez la fenêtre du métier concerné.
-- En donjon, Forever masque certaines données d'infobulle aux addons. La section « Utilisé dans » peut alors ne pas s'afficher ; `/usedin` fonctionne toujours.
+- `Data.lua` holds the 2,509 recipes of the Forever client (build 1.60.1.71139), including Forever additions, enchants and poisons. They come from [SkillUp Forever](https://github.com/cjber/skillup-forever) (GPL-3.0), which extracts them from the game files.
+- Each recipe's level takes the game's difficulty color (red, orange, yellow, green, grey) based on the character's skill.
+- If a recipe is missing, UsedIn adds it when you open the matching profession window.
+- In dungeons, Forever hides some tooltip data from addons. The "Used in" section may not show then; `/usedin` still works.
+- Vendor names and positions (`Npcs.lua`, `Locales/Npcs_*.lua`) come from [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0). Vendors missing from QuestieDB show with their zone only.
+- Learning sources (`Sources.lua`, 2,038 recipes) come from [WhatsTraining](https://github.com/fusionpit/WhatsTraining) (MIT license).
 
-Pour mettre à jour les données : `python3 tools/gen_data.py <dossier Data de skillup-forever> Data.lua`.
+To update the data: `python3 tools/gen_data.py <skillup-forever Data folder> Data.lua`, `python3 tools/gen_sources.py <WhatsTraining folder> Sources.lua`, then `python3 tools/gen_npcs.py <QuestieDB folder> Sources.lua .` (requires `pip install lupa`).
 
 ## Installation
 
-1. Fermez le jeu.
-2. Copiez le dossier `UsedIn` (celui qui contient `UsedIn.toc`) dans le dossier AddOns de Forever. Le dossier doit s'appeler exactement `UsedIn`, comme le fichier `.toc` : si vous téléchargez le dépôt GitHub, renommez `usedIn` ou `usedIn-main` en `UsedIn`.
-   - Windows : `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\`
-   - macOS : `/Applications/World of Warcraft/_forever_/Interface/AddOns/`
+1. Close the game.
+2. Copy the `UsedIn` folder (the one containing `UsedIn.toc`) into the Forever AddOns folder. The folder must be named exactly `UsedIn`, like the `.toc` file: if you download the GitHub repository, rename `usedIn` or `usedIn-main` to `UsedIn`.
+   - Windows: `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns\`
+   - macOS: `/Applications/World of Warcraft/_forever_/Interface/AddOns/`
 
-   Le nom exact du sous-dossier (`_forever_`) peut varier : c'est celui qui contient `Wow.exe` ou `World of Warcraft.app` pour Forever. Créez `Interface` et `AddOns` s'ils n'existent pas.
-3. Lancez le jeu. Sur l'écran de sélection du personnage, cliquez sur **AddOns** et vérifiez que UsedIn est coché.
-4. Si UsedIn est marqué « Obsolète », cochez « Charger les addons obsolètes ». Le numéro attendu est 16001. Pour vérifier celui du client :
+   The exact subfolder name (`_forever_`) may differ: it is the one containing `Wow.exe` or `World of Warcraft.app` for Forever. Create `Interface` and `AddOns` if they don't exist.
+3. Start the game. On the character select screen, click **AddOns** and check that UsedIn is enabled.
+4. If UsedIn is marked "Out of date", tick "Load out of date AddOns". The expected interface number is 16001. To check the client's:
 
    ```
    /dump select(4, GetBuildInfo())
@@ -50,19 +82,32 @@ Pour mettre à jour les données : `python3 tools/gen_data.py <dossier Data de s
 
 ## Structure
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `UsedIn.toc` | Déclaration de l'addon pour le jeu |
-| `Locale.lua` | Textes anglais et français |
-| `Data.lua` | Base des recettes (générée) |
-| `Core.lua` | Index composant → recettes, lecture des métiers, filtres, `/usedin` |
-| `Tooltip.lua` | Section de l'infobulle |
-| `UI.lua` | Fenêtre de recherche |
-| `Options.lua` | Panneau des paramètres |
-| `tools/gen_data.py` | Script qui régénère `Data.lua` |
+| `UsedIn.toc` | Addon declaration for the game |
+| `Locale.lua` | Texts in English (default), French, German and Spanish, picked from the client language |
+| `Data.lua` | Recipe database (generated) |
+| `Sources.lua` | Where to learn each recipe (generated) |
+| `Npcs.lua`, `Locales/` | Vendor names and positions (generated) |
+| `Core.lua` | Reagent → recipes index, profession reading, filters, `/usedin` |
+| `Learn.lua` | "Where to learn" section |
+| `Tooltip.lua` | Tooltip section |
+| `Bags.lua` | Marker on bag items |
+| `Protect.lua` | Warnings, locking and buyback |
+| `Comm.lua` | Profile sharing through addon messages |
+| `Mail.lua` | Mail panel |
+| `Home.lua` | Search window home screen |
+| `UI.lua` | Search window and item card |
+| `Minimap.lua` | Minimap button |
+| `Options.lua` | Settings panel |
+| `Changelog.lua` | Welcome text and list of changes per version |
+| `Welcome.lua` | Welcome and "What's new" window |
+| `tools/gen_data.py` | Regenerates `Data.lua` |
+| `tools/gen_sources.py` | Regenerates `Sources.lua` |
+| `tools/gen_npcs.py` | Regenerates `Npcs.lua` and `Locales/` |
 
-Aucune dépendance externe : le client Forever fournit déjà ce qu'il faut (panneau d'options, infobulles).
+No external dependency: the Forever client already provides what is needed (settings panel, tooltips).
 
-## Licence
+## License
 
-GPL-3.0 (voir `LICENSE`). Les données de recettes viennent de [SkillUp Forever](https://github.com/cjber/skillup-forever), lui aussi sous GPL-3.0.
+GPL-3.0 (see `LICENSE`). Recipe data comes from [SkillUp Forever](https://github.com/cjber/skillup-forever), also GPL-3.0. Learning sources come from [WhatsTraining](https://github.com/fusionpit/WhatsTraining), MIT license (Copyright (c) 2019), compatible with GPL-3.0. NPC data comes from [QuestieDB](https://github.com/Questie/QuestieDB), which the Questie team allows to be reused under GPL-3.0.

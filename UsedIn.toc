@@ -1,16 +1,35 @@
 ## Interface: 16001
 ## Title: UsedIn
-## Notes: Indique dans quelles recettes d'artisanat un composant est utilisé.
+## Notes: Shows which crafting recipes use an item.
 ## Notes-frFR: Indique dans quelles recettes d'artisanat un composant est utilisé.
+## Notes-deDE: Zeigt, in welchen Berufsrezepten ein Gegenstand verwendet wird.
+## Notes-esES: Muestra en qué recetas de profesión se usa un objeto.
+## Notes-esMX: Muestra en qué recetas de profesión se usa un objeto.
 ## Author: Romain
-## Version: 0.1.0
+## Version: 0.2.0
 ## SavedVariables: UsedInDB
 ## SavedVariablesPerCharacter: UsedInCharDB
-## IconTexture: Interface\Icons\INV_Misc_Book_09
+## IconTexture: Interface\Icons\INV_Scroll_03
+## AddonCompartmentFunc: UsedIn_OnAddonCompartmentClick
 
 Locale.lua
+Locales\Npcs_frFR.lua
+Locales\Npcs_deDE.lua
+Locales\Npcs_esES.lua
+Locales\Npcs_esMX.lua
 Data.lua
+Sources.lua
+Npcs.lua
 Core.lua
+Learn.lua
 Tooltip.lua
+Bags.lua
+Protect.lua
+Comm.lua
+Mail.lua
+Home.lua
 UI.lua
+Minimap.lua
 Options.lua
+Changelog.lua
+Welcome.lua
