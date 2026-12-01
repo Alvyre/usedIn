@@ -245,6 +245,36 @@ local function OnNewAuction()
     end)
 end
 
+-- Trade: warning when a locked item is put in the trade window ------------------
+
+local function AskTrade(itemID, slot)
+    StaticPopupDialogs.USEDIN_TRADE = StaticPopupDialogs.USEDIN_TRADE or {
+        button1 = L.AUCTION_REMOVE,
+        button2 = L.AUCTION_KEEP,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        -- Pick the item up from the trade slot, then put it back in the bags.
+        OnAccept = function(_, data)
+            if data and not GetCursorInfo() then
+                ClickTradeButton(data)
+                ClearCursor()
+            end
+        end,
+    }
+    local _, link = C_Item.GetItemInfo(itemID)
+    StaticPopupDialogs.USEDIN_TRADE.text = string.format(L.WARN_TRADE, link or string.format("item:%d", itemID))
+    StaticPopup_Show("USEDIN_TRADE", nil, nil, slot)
+end
+
+-- Slots 1 to 6 are traded; the last one (enchant) is not.
+local function OnTradeItemChanged(slot)
+    if not (slot and slot >= 1 and slot <= 6) or not UsedInDB.settings.lockTrade then return end
+    local link = GetTradePlayerItemLink(slot)
+    local itemID = link and ns.ItemIDFromText(link)
+    if itemID and ns.IsLocked(itemID) then AskTrade(itemID, slot) end
+end
+
 -- Events -------------------------------------------------------------------------
 
 local frame = CreateFrame("Frame")
@@ -254,10 +284,16 @@ frame:RegisterEvent("CURSOR_CHANGED")
 frame:RegisterEvent("MERCHANT_CLOSED")
 frame:RegisterEvent("AUCTION_HOUSE_SHOW")
 frame:RegisterEvent("AUCTION_HOUSE_CLOSED")
+frame:RegisterEvent("TRADE_PLAYER_ITEM_CHANGED")
+frame:RegisterEvent("TRADE_CLOSED")
 -- Only exists in the classic interface: RegisterEvent fails otherwise.
 pcall(frame.RegisterEvent, frame, "NEW_AUCTION_UPDATE")
-frame:SetScript("OnEvent", function(_, event)
-    if event == "AUCTION_HOUSE_SHOW" then
+frame:SetScript("OnEvent", function(_, event, arg1)
+    if event == "TRADE_PLAYER_ITEM_CHANGED" then
+        OnTradeItemChanged(arg1)
+    elseif event == "TRADE_CLOSED" then
+        StaticPopup_Hide("USEDIN_TRADE")
+    elseif event == "AUCTION_HOUSE_SHOW" then
         -- The auction house interface loads on this event: wait one frame.
         C_Timer.After(0, HookAuctionHouse)
     elseif event == "NEW_AUCTION_UPDATE" then

@@ -15,6 +15,7 @@ local DEFAULTS = {
     lockDelete = true,
     lockSell = true,
     lockAuction = true,
+    lockTrade = true,
     lockClick = true,
     lockModifier = "ALT",
     knownFirst = true,

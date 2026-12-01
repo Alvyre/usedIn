@@ -60,6 +60,7 @@ function ns.InitOptions()
         AddCheckbox(cat, "lockDelete", L.OPT_LOCK_DELETE, L.OPT_LOCK_DELETE_DESC)
         AddCheckbox(cat, "lockSell", L.OPT_LOCK_SELL, L.OPT_LOCK_SELL_DESC)
         AddCheckbox(cat, "lockAuction", L.OPT_LOCK_AUCTION, L.OPT_LOCK_AUCTION_DESC)
+        AddCheckbox(cat, "lockTrade", L.OPT_LOCK_TRADE, L.OPT_LOCK_TRADE_DESC)
 
         -- Lock shortcut in bags + key choice.
         local lockClick = AddCheckbox(cat, "lockClick", L.OPT_LOCK_CLICK, L.OPT_LOCK_CLICK_DESC)

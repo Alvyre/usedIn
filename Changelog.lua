@@ -50,6 +50,25 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.0",
+        enUS = {
+            "Warning when you put a locked item in the trade window (new lock setting, on by default).",
+            "Any item can be locked to keep it safe. Only locked reagents are offered in the mailbox panel.",
+        },
+        frFR = {
+            "Avertissement quand vous placez un objet verrouillé dans la fenêtre d'échange (nouveau réglage du verrou, activé par défaut).",
+            "Tout objet peut être verrouillé pour le protéger. Seuls les composants verrouillés sont proposés au courrier.",
+        },
+        deDE = {
+            "Warnung, wenn du einen gesperrten Gegenstand ins Handelsfenster legst (neue Sperr-Einstellung, standardmäßig an).",
+            "Jeder Gegenstand kann zum Schutz gesperrt werden. Nur gesperrte Reagenzien erscheinen im Briefkasten-Fenster.",
+        },
+        esES = {
+            "Aviso al poner un objeto bloqueado en la ventana de comercio (nuevo ajuste de bloqueo, activado por defecto).",
+            "Cualquier objeto se puede bloquear para protegerlo. Solo los componentes bloqueados aparecen en el panel del buzón.",
+        },
+    },
+    {
         version = "0.2.0",
         enUS = {
             "English, French, German and Spanish.",

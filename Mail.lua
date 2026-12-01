@@ -109,9 +109,10 @@ local function Reason(itemID, recipient)
     if #recipes > 0 then
         return ns.ProfessionText(recipes[1], recipient.profile)
     end
-    -- Item locked by this character: it wants it (own characters and shared profiles alike).
+    -- Reagent locked by this character: it wants it (own characters and shared profiles alike).
+    -- Other locked items (weapons, armor...) are only kept safe, never offered.
     local locks = recipient.profile.locked
-    if locks and locks[itemID] then
+    if locks and locks[itemID] and ns.byReagent[itemID] then
         return string.format(L.MAIL_WANTED, recipient.name)
     end
 end
