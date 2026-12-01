@@ -79,7 +79,9 @@ local function GetRow(i)
     return row
 end
 
-local function SetRows(entries)
+-- view: what the list shows (item, locks, search). The scroll position is kept when
+-- the same view is refreshed (bag update, item names received...).
+local function SetRows(entries, view)
     for i, e in ipairs(entries) do
         if i > MAX_ROWS then break end
         local row = GetRow(i)
@@ -95,7 +97,8 @@ local function SetRows(entries)
     end
     for i = #entries + 1, #rows do rows[i]:Hide() end
     win.content:SetHeight(math.max(1, math.min(#entries, MAX_ROWS) * ROW_HEIGHT))
-    win.scroll:SetVerticalScroll(0)
+    if view ~= win.rowsView then win.scroll:SetVerticalScroll(0) end
+    win.rowsView = view
 end
 
 local function SetHeader(itemID, text)
@@ -220,7 +223,7 @@ function ns.ShowItem(itemID)
             recipe = r,
         })
     end
-    SetRows(entries)
+    SetRows(entries, string.format("item:%d", itemID))
     ShowHome(false)
     UpdateDetails(itemID)
     ApplyLayout(true)
@@ -246,7 +249,7 @@ function ns.ShowLockedList()
             right = string.format(L.RECIPES, #ns.GetRecipesFor(itemID)),
         })
     end
-    SetRows(entries)
+    SetRows(entries, "locks")
     win.showingLocks = true
     ShowHome(false)
     ApplyLayout(false)
@@ -279,7 +282,7 @@ local function Search(text)
     end
     if strtrim(text or "") == "" then
         SetHeader(nil, "")
-        SetRows({})
+        SetRows({}, "home")
         ShowHome(true)
         ns.UpdateLockButton()
         return
@@ -296,7 +299,7 @@ local function Search(text)
             right = string.format(L.RECIPES, #ns.GetRecipesFor(fid)),
         })
     end
-    SetRows(entries)
+    SetRows(entries, string.format("search:%s", text))
     ns.UpdateLockButton()
 end
 

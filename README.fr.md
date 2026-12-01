@@ -65,7 +65,8 @@ Pour que « recettes apprises » fonctionne, ouvrez une fois la fenêtre de chaq
 - En donjon, Forever masque certaines données d'infobulle aux addons. La section « Utilisé dans » peut alors ne pas s'afficher ; `/usedin` fonctionne toujours.
 
 - Les noms et positions des marchands (`Npcs.lua`, `Locales/Npcs_*.lua`) viennent de [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0). Les marchands absents de QuestieDB s'affichent avec leur zone seulement.
-- Les sources d'apprentissage (`Sources.lua`, 2 038 recettes) viennent de [WhatsTraining](https://github.com/fusionpit/WhatsTraining) (licence MIT).
+- Les sources d'apprentissage et le niveau requis (`Sources.lua`, 2 195 recettes) viennent de [WhatsTraining](https://github.com/fusionpit/WhatsTraining) (licence MIT). Les fichiers du jeu donnent 1 comme niveau requis pour beaucoup de recettes apprises par un objet : UsedIn prend alors le niveau de WhatsTraining, ou n'affiche pas de niveau s'il n'en a pas.
+- `/usedin metiers` liste les métiers vus par le jeu et ceux que UsedIn a gardés, pour signaler un bug de métier.
 
 Pour mettre à jour les données : `python3 tools/gen_data.py <dossier Data de skillup-forever> Data.lua` , `python3 tools/gen_sources.py <dossier WhatsTraining> Sources.lua`, puis `python3 tools/gen_npcs.py <dossier QuestieDB> Sources.lua .` (nécessite `pip install lupa`).
 

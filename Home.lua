@@ -168,7 +168,7 @@ local function ProfessionLines()
     end
     local lines = {}
     for prof, rank in pairs(c.profs or {}) do
-        if not GATHERING[prof] then
+        if ns.PROFESSIONS[prof] and not GATHERING[prof] then
             local name = ns.ProfessionName(prof)
             local text
             if (learned[prof] or 0) == 0 then

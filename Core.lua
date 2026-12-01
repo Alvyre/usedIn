@@ -60,8 +60,15 @@ end
 
 local function BuildIndex()
     for _, row in ipairs(ns.StaticRecipes) do
+        -- Recipes learned from an item often have 1 as required skill in the game
+        -- files: take the real level from WhatsTraining, or leave it unknown (0).
+        local skill = row[3]
+        if skill <= 1 then
+            local src = ns.RecipeSources and ns.RecipeSources[row[4]]
+            skill = src and src.k or 0
+        end
         AddRecipe({
-            prof = row[1], item = row[2], skill = row[3], recipeID = row[4], reagents = row[5],
+            prof = row[1], item = row[2], skill = skill, recipeID = row[4], reagents = row[5],
             yellow = row[6], green = row[7], gray = row[8],
             key = RecipeKey(row[1], row[2], row[4]),
         })
@@ -98,25 +105,54 @@ local function CurrentChar()
 end
 ns.CurrentChar = CurrentChar
 
+-- Skill lines that are professions. C_SkillInfo also lists weapon skills, languages...
+local PROFESSIONS = {
+    [164] = true, [165] = true, [171] = true, [182] = true, [185] = true, [186] = true,
+    [197] = true, [202] = true, [333] = true, [356] = true, [393] = true, [129] = true,
+    [40] = true, -- poisons (rogue)
+}
+ns.PROFESSIONS = PROFESSIONS
+
+-- Base profession of a skill line: some APIs return a variant (expansion) id.
+local function BaseProfession(id, parent)
+    if PROFESSIONS[id] then return id end
+    if parent and PROFESSIONS[parent] then return parent end
+    if C_TradeSkillUI and C_TradeSkillUI.GetProfessionInfoBySkillLineID then
+        local ok, info = pcall(C_TradeSkillUI.GetProfessionInfoBySkillLineID, id)
+        if ok and info and PROFESSIONS[info.parentProfessionID] then return info.parentProfessionID end
+    end
+end
+ns.BaseProfession = BaseProfession
+
 -- Professions of the character. Forever replaced GetSkillLineInfo() and
 -- GetProfessions() with C_SkillInfo; the old functions are kept as a fallback.
+-- A profession read from its window (see ScanOpenProfession) is kept even if
+-- C_SkillInfo doesn't list it.
 local function UpdateProfessions()
     local c = CurrentChar()
     local found = {}
+    local ok = false
     if C_SkillInfo and C_SkillInfo.GetNumSkillLines then
+        ok = true
         for i = 1, C_SkillInfo.GetNumSkillLines() do
             local info = C_SkillInfo.GetSkillLineInfo(i)
-            if info and not info.isHeader and info.skillID then
-                found[info.skillID] = info.rank or true
-            end
+            local id = info and not info.isHeader and info.skillID and BaseProfession(info.skillID)
+            if id then found[id] = info.rank or found[id] or true end
         end
-    elseif GetProfessions then
+    end
+    if GetProfessions then
+        ok = true
         for _, idx in pairs({ GetProfessions() }) do
             local _, _, rank, _, _, _, skillLine = GetProfessionInfo(idx)
-            if skillLine then found[skillLine] = rank or true end
+            local id = skillLine and BaseProfession(skillLine)
+            if id then found[id] = rank or found[id] or true end
         end
-    else
-        return
+    end
+    if not ok then return end
+    for id, rank in pairs(c.profs or {}) do
+        if PROFESSIONS[id] and found[id] == nil and c.scannedProfs and c.scannedProfs[id] then
+            found[id] = rank
+        end
     end
     c.profs = found
 end
@@ -137,11 +173,14 @@ local function ScanOpenProfession()
     if C_TradeSkillUI.IsTradeSkillGuild and C_TradeSkillUI.IsTradeSkillGuild() then return end
 
     local base = C_TradeSkillUI.GetBaseProfessionInfo and C_TradeSkillUI.GetBaseProfessionInfo()
-    local prof = base and base.professionID
-    if not prof or prof == 0 then return end
+    local prof = base and base.professionID and BaseProfession(base.professionID, base.parentProfessionID)
+    if not prof then return end
 
     local c = CurrentChar()
-    c.profs[prof] = c.profs[prof] or true
+    local level = base.skillLevel
+    c.profs[prof] = (type(level) == "number" and level > 0) and level or c.profs[prof] or true
+    c.scannedProfs = c.scannedProfs or {}
+    c.scannedProfs[prof] = true
 
     local basicType = Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
     local count = 0
@@ -401,6 +440,41 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
 end)
 
+-- /usedin profs: what the game reports and what UsedIn kept, to debug professions.
+function ns.ProfessionDebug()
+    print("UsedIn: C_SkillInfo")
+    if C_SkillInfo and C_SkillInfo.GetNumSkillLines then
+        for i = 1, C_SkillInfo.GetNumSkillLines() do
+            local info = C_SkillInfo.GetSkillLineInfo(i)
+            if info then
+                print(string.format("  %s id=%s rank=%s%s", tostring(info.name), tostring(info.skillID),
+                    tostring(info.rank), info.isHeader and " (header)" or ""))
+            end
+        end
+    end
+    if GetProfessions then
+        print("UsedIn: GetProfessions")
+        for _, idx in pairs({ GetProfessions() }) do
+            local name, _, rank, _, _, _, skillLine = GetProfessionInfo(idx)
+            print(string.format("  %s id=%s rank=%s", tostring(name), tostring(skillLine), tostring(rank)))
+        end
+    end
+    local c = CurrentChar()
+    local learned = {}
+    for key in pairs(c.learned or {}) do
+        local r = ns.byKey[key]
+        local prof = r and r.prof or "?"
+        learned[prof] = (learned[prof] or 0) + 1
+    end
+    print("UsedIn: saved")
+    for id, rank in pairs(c.profs or {}) do
+        print(string.format("  %s id=%d rank=%s recipes=%d", ns.ProfessionName(id), id, tostring(rank), learned[id] or 0))
+    end
+    for prof, n in pairs(learned) do
+        if not (c.profs or {})[prof] then print(string.format("  recipes without profession: id=%s (%d)", tostring(prof), n)) end
+    end
+end
+
 -- /usedin command ---------------------------------------------------------------
 
 SLASH_USEDIN1 = "/usedin"
@@ -415,6 +489,8 @@ SlashCmdList.USEDIN = function(msg)
         if itemID then ns.SetLocked(itemID, msg:match("^lock ") ~= nil) end
     elseif msg == "mail" or msg == "courrier" then
         ns.MailDebug()
+    elseif msg == "profs" or msg == "metiers" or msg == "métiers" then
+        ns.ProfessionDebug()
     elseif msg == "welcome" or msg == "bienvenue" then
         ns.ShowWelcome()
     elseif msg == "news" or msg == "nouveautes" or msg == "nouveautés" then

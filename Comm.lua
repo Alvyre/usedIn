@@ -232,14 +232,26 @@ local function Accepted(channel, sender, bn)
     return false
 end
 
+-- "Name-Realm" with the realm in normalized form (no spaces or hyphens), so the same
+-- player gets the same key from the guild, a whisper or Battle.net. Character names
+-- have no hyphen (Forever names can have a space: "First Last").
+local function NormalizeSender(full)
+    local name, realm = full:match("^(.-)%-(.+)$")
+    if not name or name == "" then name, realm = full, GetNormalizedRealmName() or "" end
+    realm = realm:gsub("[%s%-]", "")
+    return string.format("%s-%s", name, realm), name
+end
+ns.NormalizeSender = NormalizeSender
+
 -- bn: Battle.net game account id if the message comes from BNSendGameData.
-local function OnMessage(text, channel, sender, bn)
-    local me = string.format("%s-%s", UnitName("player"), GetNormalizedRealmName() or "")
+local function OnMessage(text, channel, rawSender, bn)
+    local sender, shortName = NormalizeSender(rawSender)
+    local me = NormalizeSender(string.format("%s-%s", UnitName("player"), GetNormalizedRealmName() or ""))
     -- On Forever, the sender can come as "First Last" even after Ambiguate
     -- (seen by Questie): also compare with GetUnitName.
-    if sender == me or sender == GetUnitName("player") or Ambiguate(sender, "none") == UnitName("player") then return end
-    if not Accepted(channel, sender, bn) then return end
-    local replyTo = bn and { bn = bn } or { channel = "WHISPER", target = sender }
+    if sender == me or rawSender == GetUnitName("player") or shortName == UnitName("player") then return end
+    if not Accepted(channel, rawSender, bn) then return end
+    local replyTo = bn and { bn = bn } or { channel = "WHISPER", target = rawSender }
     if channel ~= "GUILD" then users[sender] = replyTo end
 
     local f = Split(text)
@@ -277,23 +289,41 @@ local function OnMessage(text, channel, sender, bn)
         local p = pending[sender]
         if not p or p.seq ~= f[2] then return end
         pending[sender] = nil
+        local old = UsedInDB.remote[sender]
         UsedInDB.remote[sender] = {
-            name = Ambiguate(sender, "none"),
+            name = shortName,
             fullName = sender,
             class = p.class, faction = p.faction,
             profs = p.profs, learned = p.learned, locked = p.locked,
-            source = (channel == "GUILD" or (not bn and IsGuildmate(sender))) and "guild" or "friend",
+            -- A guildmate who is also a friend stays under "Guild", whatever the channel.
+            source = (channel == "GUILD" or IsGuildmate(rawSender) or (old and old.source == "guild"
+                and time() - (old.time or 0) < MAX_AGE)) and "guild" or "friend",
             time = time(),
         }
         if ns.RefreshMailPanel then ns.RefreshMailPanel() end
     end
 end
 
+-- Drops old profiles, and merges entries saved under different spellings of the same
+-- player by older versions (one copy from the guild, one from Battle.net...).
 local function Prune()
     local now = time()
-    for name, p in pairs(UsedInDB.remote) do
-        if not p.time or now - p.time > MAX_AGE then UsedInDB.remote[name] = nil end
+    local merged = {}
+    for key, p in pairs(UsedInDB.remote) do
+        if p.time and now - p.time <= MAX_AGE then
+            local norm, name = NormalizeSender(key)
+            local other = merged[norm]
+            p.fullName, p.name = norm, name
+            if other then
+                local keep = p.time > (other.time or 0) and p or other
+                if other.source == "guild" or p.source == "guild" then keep.source = "guild" end
+                merged[norm] = keep
+            else
+                merged[norm] = p
+            end
+        end
     end
+    UsedInDB.remote = merged
 end
 
 -- Events -------------------------------------------------------------------------

@@ -93,7 +93,7 @@ end
 -- Each line: { text, r, g, b }.
 function ns.LearnLines(r)
     local info = r.recipeID and ns.RecipeSources and ns.RecipeSources[r.recipeID]
-    if not info then return {} end
+    if not (info and info.s) then return {} end
     local lines = {}
     local function add(text) table.insert(lines, { text, 1, 1, 1 }) end
 
@@ -186,7 +186,7 @@ end
 -- Short text without icons (chat doesn't show textures): where to get the recipe.
 local function ShareSources(r)
     local info = r.recipeID and ns.RecipeSources and ns.RecipeSources[r.recipeID]
-    if not info then return nil end
+    if not (info and info.s) then return nil end
     local parts = {}
     for source in string.gmatch(info.s, "[^,]+") do
         if source == "trainer" then

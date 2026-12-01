@@ -64,7 +64,8 @@ For "learned recipes" to work, open each profession window once on each characte
 - If a recipe is missing, UsedIn adds it when you open the matching profession window.
 - In dungeons, Forever hides some tooltip data from addons. The "Used in" section may not show then; `/usedin` still works.
 - Vendor names and positions (`Npcs.lua`, `Locales/Npcs_*.lua`) come from [QuestieDB](https://github.com/Questie/QuestieDB) (GPL-3.0). Vendors missing from QuestieDB show with their zone only.
-- Learning sources (`Sources.lua`, 2,038 recipes) come from [WhatsTraining](https://github.com/fusionpit/WhatsTraining) (MIT license).
+- Learning sources and required skill (`Sources.lua`, 2,195 recipes) come from [WhatsTraining](https://github.com/fusionpit/WhatsTraining) (MIT license). The game files give 1 as required skill for many recipes learned from an item: UsedIn uses the WhatsTraining level instead, or shows no level when it has none.
+- `/usedin profs` lists the professions reported by the game and those UsedIn saved, to report a profession bug.
 
 To update the data: `python3 tools/gen_data.py <skillup-forever Data folder> Data.lua`, `python3 tools/gen_sources.py <WhatsTraining folder> Sources.lua`, then `python3 tools/gen_npcs.py <QuestieDB folder> Sources.lua .` (requires `pip install lupa`).
 

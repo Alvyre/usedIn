@@ -6,7 +6,7 @@
 ## Notes-esES: Muestra en qué recetas de profesión se usa un objeto.
 ## Notes-esMX: Muestra en qué recetas de profesión se usa un objeto.
 ## Author: Romain
-## Version: 0.3.0
+## Version: 0.3.1
 ## SavedVariables: UsedInDB
 ## SavedVariablesPerCharacter: UsedInCharDB
 ## IconTexture: Interface\Icons\INV_Scroll_03

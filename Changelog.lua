@@ -50,6 +50,33 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.1",
+        enUS = {
+            "Mailbox panel: a friend who is also in your guild shows only once.",
+            "Required skill of recipes learned from an item (it showed as 1).",
+            "Your professions: weapon skills no longer listed, no more duplicates, and a profession read from its window stays listed.",
+            "The /usedin list keeps its scroll position when it refreshes.",
+        },
+        frFR = {
+            "Boîte aux lettres : un ami qui est aussi dans votre guilde n'apparaît plus qu'une fois.",
+            "Niveau requis des recettes apprises par un objet (il s'affichait à 1).",
+            "Vos métiers : plus de compétences d'arme ni de doublons, et un métier lu dans sa fenêtre reste affiché.",
+            "La liste de /usedin garde sa position de défilement quand elle se met à jour.",
+        },
+        deDE = {
+            "Briefkasten: Ein Freund, der auch in deiner Gilde ist, erscheint nur noch einmal.",
+            "Benötigte Fertigkeit von Rezepten, die man über einen Gegenstand lernt (zeigte 1 an).",
+            "Deine Berufe: keine Waffenfertigkeiten und Doppelungen mehr, und ein im Berufsfenster gelesener Beruf bleibt sichtbar.",
+            "Die Liste von /usedin behält beim Aktualisieren ihre Scrollposition.",
+        },
+        esES = {
+            "Buzón: un amigo que también está en tu hermandad aparece una sola vez.",
+            "Nivel requerido de las recetas que se aprenden con un objeto (mostraba 1).",
+            "Tus profesiones: sin habilidades de armas ni duplicados, y una profesión leída en su ventana sigue apareciendo.",
+            "La lista de /usedin conserva su posición de desplazamiento al actualizarse.",
+        },
+    },
+    {
         version = "0.3.0",
         enUS = {
             "Warning when you put a locked item in the trade window (new lock setting, on by default).",

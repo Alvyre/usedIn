@@ -50,19 +50,33 @@ local function Recipients()
     local me = ns.CurrentChar()
     local myFaction = UnitFactionGroup("player")
     local realms, myRealm = MailableRealms()
+    local seen = {}
     for key, c in pairs(UsedInDB.chars) do
         local realm = RealmOf(key, myRealm)
+        seen[ns.NormalizeSender(key)] = true
         if c ~= me and c.name and c.faction == myFaction and realms[realm] then
             local name = realm == myRealm and c.name or string.format("%s-%s", c.name, realm)
             table.insert(list, { profile = c, name = name, class = c.class, own = true, source = "own" })
         end
     end
+    -- One entry per player: a friend who is also in the guild shows once, under "Guild".
+    local remote = {}
     for fullName, p in pairs(UsedInDB.remote) do
-        local realm = RealmOf(fullName, myRealm)
+        local key, short = ns.NormalizeSender(fullName)
+        local other = remote[key]
+        if not seen[key] and short ~= "" and (not other or (p.time or 0) > (other.p.time or 0)) then
+            remote[key] = { p = p, short = short, guild = p.source == "guild" or (other and other.guild) }
+        elseif other and p.source == "guild" then
+            other.guild = true
+        end
+    end
+    for key, e in pairs(remote) do
+        local p = e.p
+        local realm = RealmOf(key, myRealm)
         if p.faction == myFaction and realms[realm] then
-            local name = realm == myRealm and Ambiguate(fullName, "none") or fullName
+            local name = realm == myRealm and e.short or key
             table.insert(list, { profile = p, name = name, class = p.class, remote = p,
-                source = p.source == "guild" and "guild" or "friend" })
+                source = e.guild and "guild" or "friend" })
         end
     end
     return list
