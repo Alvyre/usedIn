@@ -1,9 +1,9 @@
 local _, ns = ...
 
--- Engrenage doré dans le coin haut-droit des objets des sacs qui servent à au moins une recette
--- (en respectant les filtres « mes métiers » et « recettes apprises »).
+-- Gold gear in the top-right corner of bag items used by at least one recipe
+-- (following the "my professions" and "learned recipes" filters).
 
--- Engrenage sans bordure du jeu, teinté en doré, avec une ombre noire pour rester lisible.
+-- The game's borderless gear, tinted gold, with a black shadow to stay readable.
 local MARKER_TEXTURE = "Interface\\WorldMap\\Gear_64Grey"
 local GOLD = { 1, 0.82, 0 }
 local cache = {}
@@ -22,7 +22,7 @@ local function IsUsed(itemID)
 end
 
 local function UpdateButton(button, itemID)
-    -- Cadenas sur les composants verrouillés (toujours affiché).
+    -- Padlock on locked reagents (always shown).
     local locked = itemID and ns.IsLocked(itemID)
     if locked and not button.usedInLock then
         local lock = button:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -40,7 +40,7 @@ local function UpdateButton(button, itemID)
     local showGear = used and settings.bagMarker
     local showGlow = used and settings.bagGlow
 
-    -- Cadre doré lumineux autour de la case.
+    -- Glowing gold frame around the slot.
     if showGlow and not button.usedInGlow then
         local glow = button:CreateTexture(nil, "OVERLAY", nil, 6)
         glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
@@ -86,7 +86,7 @@ local function ButtonItemID(button)
     return C_Container.GetContainerItemID(bag, slot)
 end
 
--- Raccourci de verrouillage : modificateur choisi dans les options + clic gauche.
+-- Lock shortcut: modifier chosen in the settings + left-click.
 local function ModifierMatches(modifier)
     local alt, ctrl, shift = IsAltKeyDown(), IsControlKeyDown(), IsShiftKeyDown()
     return alt == (modifier:find("ALT") ~= nil)
@@ -100,7 +100,7 @@ local function OnItemClick(button, mouse)
     if not ModifierMatches(s.lockModifier or "ALT") then return end
     local ok, itemID = pcall(ButtonItemID, button)
     if ok and itemID then
-        -- Certains raccourcis prennent l'objet en main : on le repose.
+        -- Some shortcuts pick the item up: put it back.
         if GetCursorInfo() == "item" then ClearCursor() end
         ns.ToggleLocked(itemID)
     end

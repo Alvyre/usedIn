@@ -3,8 +3,8 @@ local L = ns.L
 
 local category
 
--- Combinaisons proposées pour le raccourci de verrouillage. Ctrl+clic ouvre la cabine
--- d'essayage et Maj+clic sert aux liens et à la division des piles.
+-- Key combinations offered for the lock shortcut. Ctrl-click opens the dressing room
+-- and Shift-click is used for links and splitting stacks.
 local MODIFIERS = { "ALT", "CTRL", "SHIFT", "ALT-CTRL", "ALT-SHIFT", "CTRL-SHIFT" }
 local MODIFIER_CONFLICTS = { CTRL = L.CONFLICT_DRESSUP, SHIFT = L.CONFLICT_LINK }
 
@@ -26,7 +26,7 @@ function ns.InitOptions()
     if not (Settings and Settings.RegisterVerticalLayoutCategory) then return end
     local ok, err = pcall(function()
         local cat, layout = Settings.RegisterVerticalLayoutCategory("UsedIn")
-        -- Titres de section pour regrouper les options (si le client les propose).
+        -- Section headers to group settings (if the client supports them).
         local function Section(title)
             if layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
                 layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(title))
@@ -44,7 +44,7 @@ function ns.InitOptions()
         AddCheckbox(cat, "onlyLearned", L.OPT_LEARNED, L.OPT_LEARNED_DESC)
         AddCheckbox(cat, "accountWide", L.OPT_ACCOUNT, L.OPT_ACCOUNT_DESC)
         local knownFirst = AddCheckbox(cat, "knownFirst", L.OPT_KNOWN_FIRST, L.OPT_KNOWN_FIRST_DESC)
-        -- Grisée quand « Seulement mes métiers » est cochée.
+        -- Greyed out when "Only my professions" is checked.
         if knownFirst and myProfs and knownFirst.SetParentInitializer then
             knownFirst:SetParentInitializer(myProfs, function() return not UsedInDB.settings.onlyMyProfessions end)
         end
@@ -61,7 +61,7 @@ function ns.InitOptions()
         AddCheckbox(cat, "lockSell", L.OPT_LOCK_SELL, L.OPT_LOCK_SELL_DESC)
         AddCheckbox(cat, "lockAuction", L.OPT_LOCK_AUCTION, L.OPT_LOCK_AUCTION_DESC)
 
-        -- Raccourci de verrouillage dans les sacs + choix de la touche.
+        -- Lock shortcut in bags + key choice.
         local lockClick = AddCheckbox(cat, "lockClick", L.OPT_LOCK_CLICK, L.OPT_LOCK_CLICK_DESC)
         local modSetting = Settings.RegisterAddOnSetting(cat, "UsedIn_lockModifier", "lockModifier",
             UsedInDB.settings, Settings.VarType.String, L.OPT_LOCK_KEY, UsedInDB.settings.lockModifier)
@@ -104,7 +104,7 @@ function ns.OpenOptions()
     if category and Settings.OpenToCategory then
         Settings.OpenToCategory(category:GetID())
     else
-        -- Repli : bascule des options par commande.
+        -- Fallback: toggle settings by command.
         local s = UsedInDB.settings
         print(string.format("UsedIn: tooltip=%s, onlyMyProfessions=%s, onlyLearned=%s, accountWide=%s",
             tostring(s.tooltip), tostring(s.onlyMyProfessions), tostring(s.onlyLearned), tostring(s.accountWide)))

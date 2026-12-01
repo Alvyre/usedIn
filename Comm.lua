@@ -1,41 +1,41 @@
 local _, ns = ...
 local L = ns.L
 
--- Partage des métiers avec la guilde et les amis, par messages d'addon.
+-- Profession sharing with the guild and friends, through addon messages.
 --
--- Ce qui est envoyé : classe, faction, niveau de chaque métier, recettes apprises
--- et objets verrouillés du personnage actif. Rien n'est envoyé si les deux options
--- de partage sont décochées (c'est le réglage par défaut).
+-- What is sent: class, faction, level of each profession, learned recipes and
+-- locked items of the active character. Nothing is sent when both sharing
+-- options are unchecked (both are on by default).
 --
--- Protocole (préfixe "UsedIn", champs séparés par « ; », nombres en base 36) :
---   Q                        demande de profil
---   H;seq;classe;faction;métiers   début de profil (métiers = "id:niveau,...")
---   R;seq;recettes           recettes apprises (plusieurs messages si besoin)
---   K;seq;objets             objets verrouillés
---   E;seq                    fin de profil
+-- Protocol (prefix "UsedIn", fields separated by ";", numbers in base 36):
+--   Q                        profile request
+--   H;seq;class;faction;profs      profile start (profs = "id:level,...")
+--   R;seq;recipes            learned recipes (several messages if needed)
+--   K;seq;items              locked items
+--   E;seq                    profile end
 --
--- Déroulé, inspiré d'Attune (sondage de la guilde à la connexion, réponses en messages
--- privés, un message à la fois) et d'OpenMap (« bonjour » aux amis qui se connectent,
--- amis Battle.net via BNSendGameData, rien en instance, valeurs secrètes ignorées) :
---   connexion  -> profil envoyé une fois à la guilde, puis Q à la guilde et à chaque ami
---                 connecté (personnage ou Battle.net) ;
---   Q reçu     -> réponse privée avec notre profil ; si c'est un ami dont on n'a pas de
---                 profil récent, on lui renvoie un Q pour avoir le sien ;
---   changement -> métier appris, recettes enregistrées ou verrouillage : profil renvoyé
---                 une minute plus tard (les changements sont regroupés).
+-- Flow, inspired by Attune (guild poll at login, whispered replies, one message at
+-- a time) and OpenMap ("hello" to friends who log in, Battle.net friends through
+-- BNSendGameData, nothing in instances, secret values ignored):
+--   login      -> profile sent once to the guild, then Q to the guild and to each
+--                 online friend (character or Battle.net);
+--   Q received -> whispered reply with our profile; if it's a friend without a
+--                 recent profile, send them a Q back to get theirs;
+--   change     -> profession learned, recipes saved or lock changed: profile sent
+--                 again one minute later (changes are batched).
 --
--- Limites : le jeu limite le débit des messages d'addon (on envoie au plus un message
--- par seconde), seuls les joueurs connectés qui ont UsedIn répondent, et les données
--- reçues datent de leur dernier envoi.
+-- Limits: the game throttles addon messages (at most one message per second is
+-- sent), only online players with UsedIn answer, and received data is as old as
+-- their last send.
 
 local PREFIX = "UsedIn"
 local PROTOCOL = "1"
-local SEND_INTERVAL = 1.1     -- secondes entre deux messages
-local CHUNK = 200             -- caractères utiles par message
-local REPLY_COOLDOWN = 300    -- on ne répond pas plus d'une fois par 5 min au même joueur
-local MAX_AGE = 30 * 86400    -- profils oubliés au bout de 30 jours
-local FRESH = 600             -- un profil de moins de 10 min n'est pas redemandé
-local SYNC_COOLDOWN = 300     -- synchro manuelle : une fois toutes les 5 min (comme REPLY_COOLDOWN)
+local SEND_INTERVAL = 1.1     -- seconds between two messages
+local CHUNK = 200             -- payload characters per message
+local REPLY_COOLDOWN = 300    -- reply at most once every 5 min to the same player
+local MAX_AGE = 30 * 86400    -- profiles dropped after 30 days
+local FRESH = 600             -- a profile under 10 min old is not requested again
+local SYNC_COOLDOWN = 300     -- manual sync: once every 5 min (same as REPLY_COOLDOWN)
 
 -- Base 36 ---------------------------------------------------------------------------
 
@@ -53,7 +53,7 @@ local function Encode(n)
 end
 local function Decode(s) return tonumber(s, 36) end
 
--- File d'envoi ----------------------------------------------------------------------
+-- Send queue -----------------------------------------------------------------------
 
 local queue, ticker = {}, nil
 
@@ -63,7 +63,7 @@ local function Pump()
         if ticker then ticker:Cancel(); ticker = nil end
         return
     end
-    -- En instance, Midnight/Forever peut bloquer les messages d'addon : on n'envoie rien.
+    -- In instances, Midnight/Forever can block addon messages: send nothing.
     if IsInInstance() then return end
     if msg.bn then
         if BNSendGameData then pcall(BNSendGameData, msg.bn, PREFIX, msg.text) end
@@ -72,13 +72,13 @@ local function Pump()
     end
 end
 
--- dest : { channel = "GUILD" } ou { channel = "WHISPER", target = nom } ou { bn = id de compte de jeu }
+-- dest: { channel = "GUILD" } or { channel = "WHISPER", target = name } or { bn = game account id }
 local function Queue(text, dest)
     table.insert(queue, { text = text, channel = dest.channel, target = dest.target, bn = dest.bn })
     if not ticker then ticker = C_Timer.NewTicker(SEND_INTERVAL, Pump) end
 end
 
--- Envoi du profil -------------------------------------------------------------------
+-- Profile sending ------------------------------------------------------------------
 
 local function Chunked(kind, seq, list, dest)
     local line = ""
@@ -116,8 +116,8 @@ end
 
 local function IsSecret(v) return issecretvalue and issecretvalue(v) end
 
--- Amis connectés : personnages de la liste d'amis, et amis Battle.net qui jouent à Forever.
--- Renvoie une table nom complet -> destination.
+-- Online friends: characters on the friends list, and Battle.net friends playing Forever.
+-- Returns a table full name -> destination.
 local function OnlineFriends()
     local list = {}
     if C_FriendList and C_FriendList.GetNumFriends then
@@ -152,11 +152,11 @@ local function IsGuildmate(name)
     return IsInGuild() and UnitIsInMyGuild and UnitIsInMyGuild(Ambiguate(name, "none")) or false
 end
 
-local known = {}   -- amis déjà salués pendant cette session
-local users = {}   -- amis dont on a reçu un message (ils ont UsedIn) : nom -> destination
+local known = {}   -- friends already greeted this session
+local users = {}   -- friends we got a message from (they run UsedIn): name -> destination
 
--- Ami qui vient de se connecter : on le salue avec un Q.
--- Un ami de la guilde reçoit déjà tout par la guilde.
+-- A friend just logged in: greet them with a Q.
+-- A friend in the guild already gets everything through the guild.
 local function GreetNewFriends()
     local s = UsedInDB.settings
     if not s.shareFriends or IsInInstance() then return end
@@ -168,13 +168,13 @@ local function GreetNewFriends()
     end
 end
 
--- initial = true à la connexion : profil à la guilde + demandes (Q) à la guilde et aux amis.
--- Sinon (mise à jour) : profil à la guilde et aux amis qui ont UsedIn.
+-- initial = true at login: profile to the guild + requests (Q) to the guild and friends.
+-- Otherwise (update): profile to the guild and to friends who run UsedIn.
 local didInitial = false
 function ns.BroadcastProfile(initial)
     local s = UsedInDB.settings
     if IsInInstance() then return end
-    -- Le partage vient d'être activé : on fait le premier tour complet.
+    -- Sharing was just turned on: do the full first round.
     if not didInitial then initial = true end
     if initial and (s.shareGuild or s.shareFriends) then didInitial = true end
     if s.shareGuild and IsInGuild() then
@@ -192,12 +192,12 @@ function ns.BroadcastProfile(initial)
     end
 end
 
--- Réception -------------------------------------------------------------------------
+-- Receiving --------------------------------------------------------------------------
 
-local pending = {}      -- profils en cours de réception, par expéditeur
-local lastReply = {}    -- dernière réponse envoyée, par expéditeur
+local pending = {}      -- profiles being received, per sender
+local lastReply = {}    -- last reply sent, per sender
 
--- Découpe "a;b;;c" en { "a", "b", "", "c" } (sans dépendre du comportement de gmatch).
+-- Split "a;b;;c" into { "a", "b", "", "c" } (without relying on gmatch behavior).
 local function Split(text)
     local parts, start = {}, 1
     while true do
@@ -221,7 +221,7 @@ local function DecodeList(text, into, mapper)
     end
 end
 
--- On n'accepte que la guilde (option guilde) et les amis (option amis).
+-- Only accept the guild (guild option) and friends (friends option).
 local function Accepted(channel, sender, bn)
     local s = UsedInDB.settings
     if bn then return s.shareFriends end
@@ -232,11 +232,11 @@ local function Accepted(channel, sender, bn)
     return false
 end
 
--- bn : id de compte de jeu Battle.net si le message vient de BNSendGameData.
+-- bn: Battle.net game account id if the message comes from BNSendGameData.
 local function OnMessage(text, channel, sender, bn)
     local me = string.format("%s-%s", UnitName("player"), GetNormalizedRealmName() or "")
-    -- Sur Forever, l'expéditeur peut arriver sous la forme « Prénom Nom » même après
-    -- Ambiguate (constaté par Questie) : on compare aussi avec GetUnitName.
+    -- On Forever, the sender can come as "First Last" even after Ambiguate
+    -- (seen by Questie): also compare with GetUnitName.
     if sender == me or sender == GetUnitName("player") or Ambiguate(sender, "none") == UnitName("player") then return end
     if not Accepted(channel, sender, bn) then return end
     local replyTo = bn and { bn = bn } or { channel = "WHISPER", target = sender }
@@ -248,7 +248,7 @@ local function OnMessage(text, channel, sender, bn)
         if GetTime() - (lastReply[sender] or -REPLY_COOLDOWN) >= REPLY_COOLDOWN then
             lastReply[sender] = GetTime()
             SendProfile(replyTo)
-            -- Un ami qui nous salue : on demande son profil si le nôtre est vieux.
+            -- A friend greets us: ask for their profile if ours is old.
             local cached = UsedInDB.remote[sender]
             if channel ~= "GUILD" and not (cached and time() - (cached.time or 0) < FRESH) then
                 known[sender] = true
@@ -296,7 +296,7 @@ local function Prune()
     end
 end
 
--- Événements ------------------------------------------------------------------------
+-- Events -------------------------------------------------------------------------
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("PLAYER_LOGIN")
@@ -309,13 +309,13 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
     if event == "PLAYER_LOGIN" then
         C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
         Prune()
-        -- On laisse le temps à la liste d'amis et à la guilde de se charger.
+        -- Give the friends list and the guild time to load.
         C_Timer.After(15, function() ns.BroadcastProfile(true) end)
     elseif event == "CHAT_MSG_ADDON" and prefix == PREFIX then
         if IsSecret(text) or IsSecret(sender) or IsSecret(channel) or type(text) ~= "string" then return end
         pcall(OnMessage, text, channel, sender)
     elseif event == "BN_CHAT_MSG_ADDON" and prefix == PREFIX then
-        -- Arguments : préfixe, texte, canal, id du compte de jeu de l'expéditeur.
+        -- Arguments: prefix, text, channel, sender's game account id.
         local id = sender
         if IsSecret(text) or IsSecret(id) or type(text) ~= "string" or type(id) ~= "number" then return end
         local g = C_BattleNet and C_BattleNet.GetGameAccountInfoByID and C_BattleNet.GetGameAccountInfoByID(id)
@@ -323,7 +323,7 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
         local full = g.realmName and g.realmName ~= "" and string.format("%s-%s", g.characterName, g.realmName) or g.characterName
         pcall(OnMessage, text, "WHISPER", full, id)
     elseif event == "FRIENDLIST_UPDATE" or event == "BN_FRIEND_INFO_CHANGED" then
-        -- Regroupe les mises à jour de la liste d'amis (elles arrivent en rafale).
+        -- Batch friends list updates (they come in bursts).
         if greetPending then return end
         greetPending = true
         C_Timer.After(10, function()
@@ -333,7 +333,7 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, channel, sender)
     end
 end)
 
--- Renvoi après un changement de métier ou de verrouillage, regroupé sur une minute.
+-- Send again after a profession or lock change, batched over one minute.
 local resendPending = false
 function ns.QueueProfileBroadcast()
     local s = UsedInDB.settings
@@ -345,7 +345,7 @@ function ns.QueueProfileBroadcast()
     end)
 end
 
--- Âge lisible d'un profil reçu (« 3 j », « 2 h », « 5 min »).
+-- Readable age of a received profile ("3 d", "2 h", "5 min").
 function ns.ProfileAge(p)
     local age = time() - (p.time or time())
     if age >= 86400 then return string.format(L.AGE_DAYS, math.floor(age / 86400)) end
@@ -353,18 +353,18 @@ function ns.ProfileAge(p)
     return string.format(L.AGE_MINUTES, math.max(1, math.floor(age / 60)))
 end
 
--- Synchro manuelle (bouton du panneau du courrier) ------------------------------------
+-- Manual sync (mail panel button) ---------------------------------------------------
 
 local lastSync = nil
 
--- Secondes avant la prochaine synchro possible (0 = possible tout de suite).
+-- Seconds before the next sync is allowed (0 = allowed now).
 function ns.SyncCooldown()
     if not lastSync then return 0 end
     return math.max(0, SYNC_COOLDOWN - (GetTime() - lastSync))
 end
 
--- Redemande les profils à la guilde et à tous les amis connectés, et envoie le nôtre
--- à la guilde. Les autres ne répondent qu'une fois par 5 min au même joueur.
+-- Ask the guild and all online friends for their profiles again, and send ours to
+-- the guild. Others only answer the same player once every 5 min.
 function ns.ForceSync()
     local s = UsedInDB.settings
     if not (s.shareGuild or s.shareFriends) or IsInInstance() or ns.SyncCooldown() > 0 then
@@ -387,7 +387,7 @@ function ns.ForceSync()
     return true
 end
 
--- Heure (time()) du profil partagé le plus récent, ou nil.
+-- Time (time()) of the most recent shared profile, or nil.
 function ns.LastProfileTime()
     local newest
     for _, p in pairs(UsedInDB.remote) do

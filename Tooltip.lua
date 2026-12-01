@@ -17,7 +17,7 @@ local function AddLines(tooltip, itemID)
             break
         end
         local known = ns.KnownBy(r)
-        -- Le lien d'objet porte déjà la couleur de qualité de l'objet créé.
+        -- The item link already carries the created item's quality color.
         local left = string.format("%s x%d", ns.RecipeLabel(r), ns.QuantityOf(r, itemID))
         if #known > 0 then
             left = string.format("%s %s", ns.CHECK, left)
@@ -35,18 +35,18 @@ local function ClearMark(tooltip)
 end
 
 if TooltipDataProcessor and Enum.TooltipDataType then
-    -- API moderne (client Mainline, utilisée par Forever).
+    -- Modern API (Mainline client, used by Forever).
     TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Item, function(tooltip, data)
         if tooltip ~= GameTooltip and tooltip ~= ItemRefTooltip then return end
-        -- En instance, Forever peut rendre les données d'infobulle « secrètes » :
-        -- on ne peut alors ni les lire ni les comparer, donc on ne fait rien.
+        -- In instances, Forever can make tooltip data "secret":
+        -- it can't be read or compared then, so do nothing.
         if issecrettable and issecrettable(data) then return end
         if not data or (issecretvalue and issecretvalue(data.id)) or type(data.id) ~= "number" then return end
         local ok = pcall(AddLines, tooltip, data.id)
         if not ok then tooltip.usedInDone = nil end
     end)
 else
-    -- Ancienne API, au cas où.
+    -- Old API, just in case.
     for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
         tt:HookScript("OnTooltipSetItem", function(self)
             local _, link = self:GetItem()

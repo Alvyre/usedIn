@@ -1,8 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Écran d'accueil de la fenêtre /usedin, quand rien n'est cherché : comment chercher,
--- composants des sacs, métiers du perso, objets verrouillés et astuces.
+-- Home screen of the /usedin window, when nothing is searched: how to search,
+-- bag reagents, the character's professions, locked items and tips.
 
 local ICON = 32
 local GAP = 4
@@ -10,7 +10,7 @@ local MAX_BAG_ICONS = 32
 local MAX_LOCK_ICONS = 8
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
--- Métiers de récolte sans recette : on ne les liste pas.
+-- Gathering professions have no recipes: don't list them.
 local GATHERING = { [182] = true, [356] = true, [393] = true }
 
 local home
@@ -63,7 +63,7 @@ function ns.CreateHome(win)
     drop:SetJustifyH("LEFT")
     drop:SetText(L.HOME_DROP)
 
-    -- Composants des sacs.
+    -- Bag reagents.
     local bagsTitle = Title(home, L.HOME_BAGS)
     bagsTitle:SetPoint("TOPLEFT", drop, "BOTTOMLEFT", 0, -14)
     local bagsHint = home:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
@@ -81,7 +81,7 @@ function ns.CreateHome(win)
     home.bagsEmpty:SetPoint("TOPLEFT", bagsTitle, "BOTTOMLEFT", 0, -10)
     home.bagsEmpty:SetText(L.HOME_BAGS_EMPTY)
 
-    -- Deux colonnes : métiers et objets verrouillés.
+    -- Two columns: professions and locked items.
     local rows = math.ceil(MAX_BAG_ICONS / perRow)
     local columnsTop = -8 - rows * (ICON + GAP) - 14
     local half = (win:GetWidth() - 28) / 2 - 8
@@ -112,7 +112,7 @@ function ns.CreateHome(win)
     home.lockHint:SetJustifyH("LEFT")
     home.lockHint:SetText(L.HOME_LOCKED_HINT)
 
-    -- Astuces.
+    -- Tips.
     local tipsTitle = Title(home, L.HOME_TIPS)
     tipsTitle:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -16)
     previous = tipsTitle
@@ -127,8 +127,8 @@ function ns.CreateHome(win)
     home:Hide()
 end
 
--- Composants des sacs utilisés par au moins une recette, ceux qui font monter un
--- métier du perso en premier.
+-- Bag reagents used by at least one recipe, those that level one of the
+-- character's professions first.
 local function BagReagents()
     local counts, order = {}, {}
     local lastBag = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
@@ -216,7 +216,7 @@ function ns.RefreshHome()
     end
 end
 
--- Les sacs changent pendant que l'accueil est affiché : on le met à jour.
+-- Bags change while the home screen is shown: refresh it.
 local events = CreateFrame("Frame")
 events:RegisterEvent("BAG_UPDATE_DELAYED")
 events:SetScript("OnEvent", function()

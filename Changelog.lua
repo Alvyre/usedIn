@@ -1,9 +1,9 @@
 local _, ns = ...
 
--- Textes de la fenêtre de bienvenue (premier lancement) et de « Quoi de neuf »
--- (après une mise à jour). Les versions vont de la plus récente à la plus ancienne.
--- Pour une nouvelle version : ajouter une entrée en tête de ns.Changelog et changer
--- ## Version dans UsedIn.toc.
+-- Texts of the welcome window (first launch) and "What's new" (after an update).
+-- Versions go from newest to oldest.
+-- For a new version: add an entry at the top of ns.Changelog and change
+-- ## Version in UsedIn.toc.
 
 local WELCOME = {
     enUS = {
@@ -120,7 +120,7 @@ function ns.WelcomeLines()
     return Localized(WELCOME)
 end
 
--- Entrées plus récentes que la version « since » (toutes si since est nil).
+-- Entries newer than version "since" (all of them if since is nil).
 function ns.ChangesSince(since)
     local list = {}
     for _, entry in ipairs(ns.Changelog) do

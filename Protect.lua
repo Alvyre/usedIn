@@ -1,19 +1,19 @@
 local _, ns = ...
 local L = ns.L
 
--- Protection des composants :
--- 1. avertit quand on détruit ou vend un composant utile pour monter un métier ;
--- 2. empêche de détruire ou de vendre les composants verrouillés à la main.
+-- Reagent protection:
+-- 1. warns before destroying or selling a reagent that still levels a profession;
+-- 2. prevents destroying or selling reagents locked by hand.
 
 local DELETE_POPUPS = {
     DELETE_ITEM = true, DELETE_GOOD_ITEM = true,
     DELETE_QUEST_ITEM = true, DELETE_GOOD_QUEST_ITEM = true,
 }
 
--- Verrouillage ------------------------------------------------------------------
+-- Locks ------------------------------------------------------------------------
 
--- Chaque perso a ses propres verrous : ils protègent l'objet sur ce perso seulement,
--- et le panneau du courrier propose l'objet à ce perso depuis les autres.
+-- Each character has its own locks: they protect the item on that character only,
+-- and the mail panel offers the item to that character from the others.
 local function MyLocks()
     local me = ns.CurrentChar()
     me.locked = me.locked or {}
@@ -37,7 +37,7 @@ function ns.ToggleLocked(itemID)
     ns.SetLocked(itemID, not ns.IsLocked(itemID))
 end
 
--- Objets verrouillés par un perso (le perso actif par défaut), triés.
+-- Items locked by a character (the active one by default), sorted.
 function ns.CharLockedItems(c)
     local list = {}
     for itemID in pairs((c or ns.CurrentChar()).locked or {}) do table.insert(list, itemID) end
@@ -49,9 +49,9 @@ function ns.LockedItems()
     return ns.CharLockedItems(ns.CurrentChar())
 end
 
--- Composant utile : utilisé par une recette apprise par ce personnage (le personnage
--- actif par défaut) qui lui rapporte encore des points (orange, jaune ou vert).
--- Fonctionne aussi avec un profil reçu d'un ami ou d'un membre de guilde.
+-- Useful reagent: used by a recipe this character (the active one by default) has
+-- learned and that still gives it skill points (orange, yellow or green).
+-- Also works with a profile received from a friend or a guild member.
 function ns.SkillUpRecipes(itemID, profile)
     local list = {}
     local recipes = itemID and ns.byReagent[itemID]
@@ -74,7 +74,7 @@ local function ShowError(text)
     print(text)
 end
 
--- Fenêtre d'avertissement placée au-dessus de la fenêtre de confirmation du jeu.
+-- Warning popup placed above the game's confirmation popup.
 local warning
 local function ShowWarning(anchor, itemID, recipes)
     if not warning then
@@ -99,7 +99,7 @@ local function HideWarning()
     if warning then warning:Hide() end
 end
 
--- Destruction ---------------------------------------------------------------------
+-- Destroying --------------------------------------------------------------------
 
 local function FindDeletePopup()
     for i = 1, (STATICPOPUP_NUMDIALOGS or 4) do
@@ -122,7 +122,7 @@ local function OnDeleteConfirm()
     if UsedInDB.settings.warnUseful then
         local recipes = ns.SkillUpRecipes(itemID)
         if #recipes > 0 then
-            -- La fenêtre du jeu apparaît juste après l'événement : on attend une image.
+            -- The game's popup shows right after the event: wait one frame.
             C_Timer.After(0, function()
                 ShowWarning(FindDeletePopup(), itemID, recipes)
             end)
@@ -130,9 +130,9 @@ local function OnDeleteConfirm()
     end
 end
 
--- Vente --------------------------------------------------------------------------
+-- Selling ------------------------------------------------------------------------
 
-local pending = {}   -- objets vendus il y a un instant : [itemID] = heure
+local pending = {}   -- items sold a moment ago: [itemID] = time
 local lastSale = 0
 
 hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
@@ -168,13 +168,13 @@ end
 local function OnMerchantUpdate()
     if GetTime() - lastSale > 3 then return end
     local count = GetNumBuybackItems()
-    -- La vente la plus récente est en fin de liste.
+    -- The latest sale is at the end of the list.
     for index = count, math.max(1, count - 2), -1 do
         local itemID = BuybackItemID(index)
         if itemID and (pending[itemID] or index == count) then
             pending[itemID] = nil
             if UsedInDB.settings.lockSell and ns.IsLocked(itemID) then
-                -- Composant verrouillé : on le rachète aussitôt (même prix qu'à la vente).
+                -- Locked reagent: buy it back right away (same price as the sale).
                 local ok = pcall(BuybackItem, index)
                 if ok then
                     ShowError(L.LOCKED_SOLD)
@@ -193,9 +193,9 @@ local function OnMerchantUpdate()
     end
 end
 
--- Hôtel des ventes : avertissement quand on met en vente un objet verrouillé ----------
+-- Auction house: warning when a locked item is put up for sale -------------------
 
--- Retire l'objet de la case de vente : remove() le fait selon l'interface du jeu.
+-- Remove the item from the sell slot: remove() does it for the game's interface.
 local function AskAuction(itemID, remove)
     StaticPopupDialogs.USEDIN_AUCTION = StaticPopupDialogs.USEDIN_AUCTION or {
         button1 = L.AUCTION_REMOVE,
@@ -216,8 +216,8 @@ local function CheckAuctionItem(itemID, remove)
     end
 end
 
--- Interface récente (AuctionHouseFrame) : chargée à la demande, on s'accroche aux
--- deux cases de vente (objets et marchandises).
+-- Modern interface (AuctionHouseFrame): loaded on demand, hook both sell slots
+-- (items and commodities).
 local hookedAuction = false
 local function HookAuctionHouse()
     if hookedAuction or not AuctionHouseFrame then return end
@@ -234,7 +234,7 @@ local function HookAuctionHouse()
     end
 end
 
--- Interface classique (AuctionFrame) : NEW_AUCTION_UPDATE quand la case change.
+-- Classic interface (AuctionFrame): NEW_AUCTION_UPDATE when the slot changes.
 local function OnNewAuction()
     if not GetAuctionSellItemInfo then return end
     local name, _, _, _, _, _, _, _, _, itemID = GetAuctionSellItemInfo()
@@ -245,7 +245,7 @@ local function OnNewAuction()
     end)
 end
 
--- Événements ----------------------------------------------------------------------
+-- Events -------------------------------------------------------------------------
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("DELETE_ITEM_CONFIRM")
@@ -254,11 +254,11 @@ frame:RegisterEvent("CURSOR_CHANGED")
 frame:RegisterEvent("MERCHANT_CLOSED")
 frame:RegisterEvent("AUCTION_HOUSE_SHOW")
 frame:RegisterEvent("AUCTION_HOUSE_CLOSED")
--- N'existe que dans l'interface classique : RegisterEvent échoue sinon.
+-- Only exists in the classic interface: RegisterEvent fails otherwise.
 pcall(frame.RegisterEvent, frame, "NEW_AUCTION_UPDATE")
 frame:SetScript("OnEvent", function(_, event)
     if event == "AUCTION_HOUSE_SHOW" then
-        -- L'interface de l'hôtel des ventes se charge à cet événement : on attend une image.
+        -- The auction house interface loads on this event: wait one frame.
         C_Timer.After(0, HookAuctionHouse)
     elseif event == "NEW_AUCTION_UPDATE" then
         OnNewAuction()
@@ -269,7 +269,7 @@ frame:SetScript("OnEvent", function(_, event)
     elseif event == "MERCHANT_UPDATE" then
         OnMerchantUpdate()
     elseif event == "CURSOR_CHANGED" then
-        -- Objet détruit ou reposé : la fenêtre du jeu se ferme, l'avertissement aussi.
+        -- Item destroyed or put back: the game's popup closes, and so does the warning.
         if not GetCursorInfo() and not (StaticPopup_Visible and StaticPopup_Visible("USEDIN_BUYBACK")) then
             HideWarning()
         end

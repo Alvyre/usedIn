@@ -1,9 +1,9 @@
 local _, ns = ...
 local L = ns.L
 
--- Panneau à droite de la fenêtre du courrier : composants des sacs utiles à vos autres
--- personnages, et (si le partage est activé) à vos amis et membres de guilde.
--- Un clic prépare l'envoi : destinataire rempli et objet joint.
+-- Panel to the right of the mail window: bag reagents useful to your other
+-- characters, and (if sharing is on) to your friends and guild members.
+-- One click prepares the mail: recipient filled in and item attached.
 
 local HEADER_HEIGHT = 22
 local ITEM_HEIGHT = 30
@@ -11,9 +11,9 @@ local MAX_ITEMS = 100
 local SOURCE_ORDER = { own = 1, guild = 2, friend = 3 }
 local TABS = { "all", "own", "guild", "friend" }
 
-local panel, tab            -- panneau déplié, languette du panneau replié
+local panel, tab            -- expanded panel, tab of the folded panel
 local headers, items = {}, {}
-local active = false        -- la fenêtre du courrier est ouverte
+local active = false        -- the mail window is open
 
 local function UI() return UsedInDB.mailUI end
 
@@ -25,8 +25,8 @@ local function ClassColored(name, class)
     return name
 end
 
--- Royaumes qui peuvent recevoir un courrier d'ici : le mien et ses royaumes connectés
--- (un royaume normal n'est jamais connecté à un royaume JcJ).
+-- Realms that can receive mail from here: mine and its connected realms
+-- (a normal realm is never connected to a PvP realm).
 local function MailableRealms()
     local mine = GetNormalizedRealmName and GetNormalizedRealmName() or ""
     local realms = { [mine] = true }
@@ -43,8 +43,8 @@ local function RealmOf(fullName, default)
     return realm and realm:gsub("[%s%-]", "") or default
 end
 
--- Destinataires possibles : mes autres personnages, puis les profils partagés par mes
--- amis et ma guilde. Seulement ceux de ma faction, sur mon royaume ou un royaume connecté.
+-- Possible recipients: my other characters, then profiles shared by my friends and
+-- my guild. Only those of my faction, on my realm or a connected realm.
 local function Recipients()
     local list = {}
     local me = ns.CurrentChar()
@@ -68,7 +68,7 @@ local function Recipients()
     return list
 end
 
--- Recettes apprises par un objet (parchemin, plan, formule...) : objet -> recette.
+-- Recipes taught by an item (scroll, plans, formula...): item -> recipe.
 local teach
 local function RecipeTaughtBy(itemID)
     if not teach then
@@ -81,8 +81,8 @@ local function RecipeTaughtBy(itemID)
     return teach[itemID]
 end
 
--- Ce métier a-t-il déjà été lu sur ce perso (fenêtre de métier ouverte une fois) ?
--- Sinon on ne sait pas s'il connaît déjà la recette.
+-- Has this profession been read on this character (window opened once)?
+-- If not, we can't tell whether it already knows the recipe.
 local function ProfessionChecked(profile, prof)
     for key in pairs(profile.learned or {}) do
         local r = ns.byKey[key]
@@ -91,7 +91,7 @@ local function ProfessionChecked(profile, prof)
     return false
 end
 
--- Une recette intéresse un perso qui a le métier et ne la connaît pas encore.
+-- A recipe is wanted by a character who has the profession and doesn't know it yet.
 local function RecipeReason(r, profile)
     if not (profile.profs and profile.profs[r.prof]) then return end
     if profile.learned and profile.learned[r.key] then return end
@@ -100,8 +100,8 @@ local function RecipeReason(r, profile)
     return string.format("%s %s", text, L.MAIL_RECIPE_UNSURE), true
 end
 
--- Pourquoi cet objet est utile à ce destinataire, ou nil.
--- Second résultat : vrai si on ne sait pas encore si le perso connaît la recette.
+-- Why this item is useful to this recipient, or nil.
+-- Second result: true if we don't know yet whether the character knows the recipe.
 local function Reason(itemID, recipient)
     local taught = RecipeTaughtBy(itemID)
     if taught then return RecipeReason(taught, recipient.profile) end
@@ -109,14 +109,14 @@ local function Reason(itemID, recipient)
     if #recipes > 0 then
         return ns.ProfessionText(recipes[1], recipient.profile)
     end
-    -- Objet verrouillé par ce perso : il le cherche (mes persos comme les profils partagés).
+    -- Item locked by this character: it wants it (own characters and shared profiles alike).
     local locks = recipient.profile.locked
     if locks and locks[itemID] then
         return string.format(L.MAIL_WANTED, recipient.name)
     end
 end
 
--- /usedin mail : pour comprendre pourquoi un perso n'apparaît pas dans le panneau.
+-- /usedin mail: explains why a character doesn't show up in the panel.
 function ns.MailDebug()
     local me = ns.CurrentChar()
     local myFaction = UnitFactionGroup("player")
@@ -144,7 +144,7 @@ function ns.MailDebug()
     end
 end
 
--- Persos (les miens, guilde, amis) à qui cet objet serait utile, pour la fenêtre /usedin.
+-- Characters (mine, guild, friends) this item would be useful to, for the /usedin window.
 function ns.UsefulTo(itemID)
     local list = {}
     for _, recipient in ipairs(Recipients()) do
@@ -192,7 +192,7 @@ local function Suggestions()
     return list
 end
 
--- Prépare l'envoi : onglet « Envoyer », destinataire, puis pièce jointe.
+-- Prepare the mail: "Send" tab, recipient, then attachment.
 local function PrepareMail(entry)
     if MailFrameTab_OnClick and MailFrameTab2 then
         MailFrameTab_OnClick(MailFrameTab2, 2)
@@ -202,12 +202,12 @@ local function PrepareMail(entry)
     end
     local info = C_Container.GetContainerItemInfo(entry.bag, entry.slot)
     if info and info.itemID == entry.itemID and SendMailFrame and SendMailFrame:IsShown() then
-        -- Avec l'onglet d'envoi ouvert, « utiliser » un objet le joint au courrier.
+        -- With the send tab open, "using" an item attaches it to the mail.
         C_Container.UseContainerItem(entry.bag, entry.slot)
     end
 end
 
--- Lignes : en-têtes de perso (pliables) et objets ------------------------------------
+-- Rows: character headers (foldable) and items -------------------------------------
 
 local function ShowItemTooltip(self)
     local e = self.entry
@@ -286,7 +286,7 @@ local function GetItem(i)
     return row
 end
 
--- Onglets ----------------------------------------------------------------------------
+-- Tabs -------------------------------------------------------------------------------
 
 local TAB_LABELS = {
     all = function() return L.MAIL_TAB_ALL end,
@@ -348,7 +348,7 @@ local function UpdateTabs(counts)
     end
 end
 
--- Pied : âge des profils partagés et bouton de synchro ---------------------------------
+-- Footer: age of shared profiles and sync button ------------------------------------
 
 local function SharingOn()
     local s = UsedInDB.settings
@@ -417,7 +417,7 @@ local function CreateFooter()
     panel.updated = panel:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     panel.updated:SetPoint("RIGHT", sync, "LEFT", -6, 0)
 
-    -- Le délai et l'âge des profils changent avec le temps : mise à jour chaque seconde.
+    -- The cooldown and profile age change over time: update every second.
     local elapsed = 0
     panel:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
@@ -427,7 +427,7 @@ local function CreateFooter()
     end)
 end
 
--- Rafraîchissement -------------------------------------------------------------------
+-- Refresh ----------------------------------------------------------------------------
 
 local function Layout(list)
     local current = UI().tab or "all"
@@ -506,7 +506,7 @@ local function Refresh()
     UpdateFooter()
 end
 
--- Création ---------------------------------------------------------------------------
+-- Creation ---------------------------------------------------------------------------
 
 local function SetCollapsed(collapsed)
     UI().collapsed = collapsed or nil
@@ -536,7 +536,7 @@ local function CreateCollapsedTab()
     icon:SetTexture("Interface\\Icons\\INV_Scroll_03")
     icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
-    -- « UsedIn » écrit à la verticale, une lettre par ligne.
+    -- "UsedIn" written vertically, one letter per line.
     local label = tab:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     label:SetPoint("TOP", icon, "BOTTOM", 0, -4)
     label:SetText("U\ns\ne\nd\nI\nn")
@@ -566,7 +566,7 @@ local function Create()
     panel.title:SetPoint("TOP", 0, -5)
     panel.title:SetText(L.MAIL_TITLE)
 
-    -- La croix du modèle est remplacée par une flèche qui replie le panneau.
+    -- The template's close button is replaced by an arrow that folds the panel.
     if panel.CloseButton then panel.CloseButton:Hide() end
     local collapse = CreateFrame("Button", nil, panel)
     collapse:SetSize(24, 24)
@@ -609,7 +609,7 @@ local function Create()
     CreateCollapsedTab()
 end
 
--- immediate = true après un clic (onglet, pli) : pas d'attente.
+-- immediate = true after a click (tab, fold): no delay.
 local pendingRefresh = false
 function ns.RefreshMailPanel(immediate)
     if immediate then Refresh() return end

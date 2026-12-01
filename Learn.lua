@@ -37,7 +37,7 @@ local function NpcName(npcID)
     return npc and npc[1]
 end
 
--- Coordonnées du PNJ dans la zone donnée (ou sa première position connue).
+-- NPC coordinates in the given zone (or its first known position).
 local function NpcPosition(npcID, area)
     local npc = ns.Npcs and ns.Npcs[npcID]
     if not npc or #npc < 4 then return nil end
@@ -47,8 +47,8 @@ local function NpcPosition(npcID, area)
     return npc[2], npc[3], npc[4]
 end
 
--- Marchands de la faction du joueur (ou neutres), ceux de la zone actuelle en premier.
--- Chaque entrée : { name = nom du PNJ ou nil, zone = nom de zone, x = , y = }.
+-- Vendors of the player's faction (or neutral), those in the current zone first.
+-- Each entry: { name = NPC name or nil, zone = zone name, x = , y = }.
 local function Vendors(list)
     local playerFaction = UnitFactionGroup("player")
     local mine = playerFaction == "Alliance" and "A" or (playerFaction == "Horde" and "H" or nil)
@@ -74,7 +74,7 @@ local function Vendors(list)
     return vendors
 end
 
--- « Kendor Kabonka (Hurlevent 77.5, 52.7) », ou seulement la zone si le PNJ est inconnu.
+-- "Kendor Kabonka (Stormwind 77.5, 52.7)", or only the zone if the NPC is unknown.
 local function VendorText(v, sep)
     local place = v.zone
     if v.x then place = string.format("%s %.1f%s%.1f", v.zone, v.x, sep, v.y) end
@@ -89,8 +89,8 @@ local function JoinLimited(items, max)
     return string.format("%s, +%d", table.concat(shown, ", "), #items - max)
 end
 
--- Lignes « Où apprendre » d'une recette, à ajouter à une infobulle.
--- Chaque ligne : { texte, r, g, b }.
+-- "Where to learn" lines of a recipe, to add to a tooltip.
+-- Each line: { text, r, g, b }.
 function ns.LearnLines(r)
     local info = r.recipeID and ns.RecipeSources and ns.RecipeSources[r.recipeID]
     if not info then return {} end
@@ -147,7 +147,7 @@ function ns.LearnLines(r)
     return lines
 end
 
--- Ajoute la section « Où apprendre » à une infobulle déjà ouverte.
+-- Add the "Where to learn" section to a tooltip already shown.
 function ns.AddLearnSection(tooltip, r)
     local lines = ns.LearnLines(r)
     if #lines == 0 then return end
@@ -158,10 +158,10 @@ function ns.AddLearnSection(tooltip, r)
     end
 end
 
--- Partage dans le chat (Maj+clic sur une recette dans la fenêtre) -----------------
+-- Share in chat (Shift-click a recipe in the window) ----------------------------
 
--- Lien de la recette : l'objet « Recette : … » s'il existe, sinon le lien de métier,
--- sinon le sort, sinon l'objet créé.
+-- Recipe link: the "Recipe: ..." item if there is one, else the trade link,
+-- else the spell, else the created item.
 local function RecipeLink(r)
     local info = r.recipeID and ns.RecipeSources and ns.RecipeSources[r.recipeID]
     if info and info.t then
@@ -183,7 +183,7 @@ local function RecipeLink(r)
     end
 end
 
--- Texte court et sans icône (le chat n'affiche pas les textures) : où obtenir la recette.
+-- Short text without icons (chat doesn't show textures): where to get the recipe.
 local function ShareSources(r)
     local info = r.recipeID and ns.RecipeSources and ns.RecipeSources[r.recipeID]
     if not info then return nil end
@@ -196,7 +196,7 @@ local function ShareSources(r)
                 table.insert(parts, L.SHARE_TRAINER)
             end
         elseif source == "vendor" then
-            -- Le marchand le plus proche (zone actuelle) ; le chat est limité à 255 caractères.
+            -- The nearest vendor (current zone); chat is limited to 255 characters.
             local v = info.v and Vendors(info.v)[1]
             if v and v.name then
                 table.insert(parts, string.format(L.SHARE_VENDOR_AT, VendorText(v, ";")))

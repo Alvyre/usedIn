@@ -8,7 +8,7 @@ local MAX_ROWS = 300
 local win, rows = nil, {}
 
 local function ItemIcon(itemID)
-    return itemID and C_Item.GetItemIconByID(itemID) or 134400 -- point d'interrogation
+    return itemID and C_Item.GetItemIconByID(itemID) or 134400 -- question mark
 end
 
 local function GetRow(i)
@@ -46,7 +46,7 @@ local function GetRow(i)
         if self.itemID then
             GameTooltip:SetItemByID(self.itemID)
         elseif self.recipe and self.recipe.recipeID then
-            GameTooltip:SetSpellByID(self.recipe.recipeID) -- enchantements : pas d'objet créé
+            GameTooltip:SetSpellByID(self.recipe.recipeID) -- enchants: no created item
         else
             return
         end
@@ -103,7 +103,7 @@ local function SetHeader(itemID, text)
     win.header:SetText(text or "")
 end
 
--- Mise en page : la fiche de l'objet (si affichée) pousse les filtres et la liste vers le bas.
+-- Layout: the item card (when shown) pushes the filters and the list down.
 local FILTERS_Y, DETAILS_H = -80, 74
 local function ApplyLayout(hasDetails)
     local y = hasDetails and (FILTERS_Y - DETAILS_H) or FILTERS_Y
@@ -119,7 +119,7 @@ local function ApplyLayout(hasDetails)
     win.scroll:SetPoint("BOTTOMRIGHT", -30, 10)
 end
 
--- Écran d'accueil (rien de cherché) ou liste de résultats.
+-- Home screen (nothing searched) or result list.
 local function ShowHome(show)
     win.home:SetShown(show)
     for _, cb in ipairs(win.checks) do cb:SetShown(not show) end
@@ -131,7 +131,7 @@ local function ShowHome(show)
     end
 end
 
--- Fiche de l'objet : quantité, verrou, compteurs, métiers, persos intéressés.
+-- Item card: count, lock, counters, professions, interested characters.
 local function UpdateDetails(itemID)
     local all = ns.byReagent[itemID] or {}
     local known, byProf, profOrder = 0, {}, {}
@@ -173,8 +173,8 @@ local function UpdateDetails(itemID)
     win.details.line4:SetText(#useful > 0 and string.format(L.DETAIL_USEFUL, table.concat(useful, ", ")) or "")
 end
 
--- Historique pour le bouton « Précédent » : objet affiché, liste des verrouillés ou
--- recherche en cours (texte vide = accueil).
+-- History for the "Back" button: shown item, locked list or current search
+-- (empty text = home screen).
 local history, restoring = {}, false
 
 local function UpdateBackButton()
@@ -192,9 +192,9 @@ local function PushState()
     UpdateBackButton()
 end
 
--- Affiche les recettes qui utilisent un objet.
+-- Show the recipes that use an item.
 function ns.ShowItem(itemID)
-    -- Nouvel objet (pas un simple rafraîchissement) : on retient l'écran précédent.
+    -- New item (not just a refresh): remember the previous screen.
     if win and itemID ~= win.currentItem then PushState() end
     ns.ShowWindow()
     win.currentItem = itemID
@@ -212,7 +212,7 @@ function ns.ShowItem(itemID)
         if #known > 0 then text = string.format("%s %s", ns.CHECK, text) end
         table.insert(entries, {
             itemID = (r.item and r.item > 0) and r.item or nil,
-            icon = (not r.item or r.item == 0) and 136244 or nil, -- icône d'enchantement
+            icon = (not r.item or r.item == 0) and 136244 or nil, -- enchant icon
             text = text,
             right = right,
             chars = ns.ShortNames(known, 3),
@@ -227,7 +227,7 @@ function ns.ShowItem(itemID)
     ns.UpdateLockButton()
 end
 
--- Liste des composants verrouillés (clic : voir ses recettes).
+-- List of locked reagents (click: see its recipes).
 function ns.ShowLockedList()
     if win and not win.showingLocks then PushState() end
     ns.ShowWindow()
@@ -263,7 +263,7 @@ function ns.UpdateLockButton()
     end
 end
 
--- Recherche par nom ou lien.
+-- Search by name or link.
 local function Search(text)
     local id = ns.ItemIDFromText(text) or tonumber(text or "")
     if id then
@@ -300,7 +300,7 @@ local function Search(text)
     ns.UpdateLockButton()
 end
 
--- Retire l'objet affiché et revient à l'accueil.
+-- Remove the shown item and go back to the home screen.
 local function ClearItem()
     if not (win.currentItem or win.showingLocks or win.search:GetText() ~= "") then return end
     PushState()
@@ -349,13 +349,13 @@ local function CreateWindow()
     win:SetScript("OnDragStop", win.StopMovingOrSizing)
     win:SetClampedToScreen(true)
     win:SetFrameStrata("HIGH")
-    tinsert(UISpecialFrames, "UsedInFrame") -- fermeture avec Échap
+    tinsert(UISpecialFrames, "UsedInFrame") -- close with Escape
 
     win.title = win:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     win.title:SetPoint("TOP", 0, -5)
     win.title:SetText(L.SEARCH_TITLE)
 
-    -- Case où l'on dépose un objet.
+    -- Slot to drop an item on.
     local slot = CreateFrame("Button", nil, win)
     slot:SetSize(40, 40)
     slot:SetPoint("TOPLEFT", 14, -32)
@@ -369,11 +369,11 @@ local function CreateWindow()
     slot:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     slot:RegisterForDrag("LeftButton")
     slot:SetScript("OnReceiveDrag", ReceiveCursorItem)
-    -- Clic gauche : déposer l'objet tenu. Clic droit : retirer l'objet affiché.
+    -- Left-click: drop the held item. Right-click: remove the shown item.
     slot:SetScript("OnClick", function(_, button)
         if button == "RightButton" then ClearItem() else ReceiveCursorItem() end
     end)
-    -- Glisser l'objet hors de la case le retire aussi.
+    -- Dragging the item out of the slot also removes it.
     slot:SetScript("OnDragStart", function()
         if win.currentItem and not GetCursorInfo() then ClearItem() end
     end)
@@ -390,7 +390,7 @@ local function CreateWindow()
     end)
     slot:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Bouton : verrouiller l'objet affiché, ou ouvrir la liste des objets verrouillés.
+    -- Button: lock the shown item, or open the list of locked items.
     local lockButton = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     lockButton:SetSize(120, 22)
     lockButton:SetPoint("TOPRIGHT", -12, -32)
@@ -409,7 +409,7 @@ local function CreateWindow()
     lockButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
     win.lockButton = lockButton
 
-    -- Bouton « Précédent » : revient à l'écran d'avant (objet, liste ou accueil).
+    -- "Back" button: returns to the previous screen (item, list or home).
     local back = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
     back:SetSize(90, 22)
     back:SetPoint("RIGHT", lockButton, "LEFT", -6, 0)
@@ -418,7 +418,7 @@ local function CreateWindow()
     back:Disable()
     win.back = back
 
-    -- Champ de recherche : nom d'objet, ou lien collé par Maj+clic.
+    -- Search box: item name, or link pasted with Shift-click.
     local search = CreateFrame("EditBox", nil, win, "InputBoxTemplate")
     search:SetAutoFocus(false)
     search:SetHeight(22)
@@ -443,7 +443,7 @@ local function CreateWindow()
     win.header:SetJustifyH("LEFT")
     win.header:SetWordWrap(false)
 
-    -- Filtres (les mêmes que dans les options).
+    -- Filters (same as in the settings).
     win.checks = {}
     local prev
     for _, f in ipairs({
@@ -477,7 +477,7 @@ local function CreateWindow()
         prev = cb
     end
 
-    -- En-têtes de colonnes, en doré comme dans l'interface du jeu.
+    -- Column headers, in gold like the game's interface.
     win.cols = {}
     local function Header(text, anchorPoint, x, width)
         local fs = win:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -492,7 +492,7 @@ local function CreateWindow()
     Header(L.COL_PROF, "TOPRIGHT", -34 - COL_CHARS_W - 8 - COL_PROF_W, COL_PROF_W)
     Header(L.COL_CHARS, "TOPRIGHT", -34 - COL_CHARS_W, COL_CHARS_W)
 
-    -- Liste des résultats.
+    -- Result list.
     local scroll = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -126)
     scroll:SetPoint("BOTTOMRIGHT", -30, 10)
@@ -502,7 +502,7 @@ local function CreateWindow()
     scroll:SetScript("OnSizeChanged", function(self, w) content:SetWidth(w) end)
     win.scroll, win.content = scroll, content
 
-    -- Fiche de l'objet affiché.
+    -- Card of the shown item.
     local details = CreateFrame("Frame", nil, win, "BackdropTemplate")
     details:SetPoint("TOPLEFT", 12, FILTERS_Y + 2)
     details:SetPoint("RIGHT", -12, 0)
@@ -530,7 +530,7 @@ local function CreateWindow()
 
     ns.CreateHome(win)
 
-    -- Rafraîchit l'affichage quand le jeu reçoit les noms d'objets manquants.
+    -- Refresh the display when the game receives missing item names.
     win:RegisterEvent("GET_ITEM_INFO_RECEIVED")
     win:SetScript("OnEvent", function()
         if win.refreshPending then return end
@@ -543,7 +543,7 @@ local function CreateWindow()
     end)
 end
 
--- Maj+clic sur un objet pendant que le champ de recherche a le focus : on colle le lien.
+-- Shift-click an item while the search box has focus: paste the link.
 local function OnInsertLink(link)
     if win and win:IsShown() and win.search:HasFocus() and link then
         win.search:SetText(link)
@@ -571,7 +571,7 @@ function ns.ToggleWindow()
     if win and win:IsShown() then win:Hide() else ns.ShowWindow() end
 end
 
--- Appelée quand un réglage change : met à jour la fenêtre, les sacs et le bouton.
+-- Called when a setting changes: refreshes the window, bags and button.
 function ns.RefreshWindow()
     ns.RefreshBags()
     ns.UpdateMinimapButton()

@@ -1,9 +1,9 @@
 local addonName, ns = ...
 local L = ns.L
 
--- Fenêtre de bienvenue (premier lancement) et « Quoi de neuf » (après une mise à jour).
--- Elle s'ouvre seule quelques secondes après la connexion, une seule fois par version.
--- /usedin welcome et /usedin news la rouvrent.
+-- Welcome window (first launch) and "What's new" (after an update).
+-- It opens by itself a few seconds after login, once per version.
+-- /usedin welcome and /usedin news open it again.
 
 local frame, page
 
@@ -44,7 +44,7 @@ local function Create()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
     frame:SetClampedToScreen(true)
-    tinsert(UISpecialFrames, "UsedInWelcomeFrame")   -- Échap la ferme
+    tinsert(UISpecialFrames, "UsedInWelcomeFrame")   -- Escape closes it
 
     frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     frame.title:SetPoint("TOP", 0, -5)
@@ -67,7 +67,7 @@ local function Create()
     frame.text:SetSpacing(2)
     frame.content = content
 
-    -- Bascule entre les deux pages.
+    -- Switch between the two pages.
     frame.switch = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
     frame.switch:SetSize(140, 22)
     frame.switch:SetPoint("BOTTOMLEFT", 14, 14)
@@ -107,14 +107,14 @@ function ns.ShowWelcome()
     Show("welcome", L.WELCOME_TITLE, WelcomeText())
 end
 
--- since : dernière version vue (nil = tout l'historique).
+-- since: last version seen (nil = whole history).
 function ns.ShowNews(since)
     Show("news", L.NEWS_TITLE, NewsText(since))
 end
 
--- Première utilisation (aucune version vue) : bienvenue seulement, jamais « Quoi de neuf ».
--- Après une mise à jour : quoi de neuf depuis la dernière version vue.
--- Ensuite plus rien jusqu'à la prochaine version.
+-- First use (no version seen): welcome only, never "What's new".
+-- After an update: what's new since the last version seen.
+-- Then nothing until the next version.
 local events = CreateFrame("Frame")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function()

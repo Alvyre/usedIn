@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- Anglais : langue par défaut, et repli pour toute clé absente d'une traduction.
+-- English: default language, and fallback for any key missing from a translation.
 local enUS = {
     USED_IN = "Used in",
     USED_IN_COUNT = "Used in (%d)",
@@ -662,7 +662,7 @@ translations.esMX = translations.esES
 local L = setmetatable(translations[GetLocale()] or {}, { __index = enUS })
 ns.L = L
 
--- Noms de secours si l'API du jeu ne renvoie pas le nom localisé du métier.
+-- Fallback names if the game API doesn't return the localized profession name.
 local professionNames = {
     enUS = {
         [171] = "Alchemy", [164] = "Blacksmithing", [333] = "Enchanting", [202] = "Engineering",

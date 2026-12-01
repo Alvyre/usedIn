@@ -25,13 +25,13 @@ local DEFAULTS = {
     minimapAngle = 225,
 }
 
-ns.recipes = {}      -- toutes les recettes connues de l'addon
-ns.byKey = {}        -- clé de recette -> recette
-ns.byRecipeID = {}   -- id de recette (sort) -> recette
-ns.byReagent = {}    -- id du composant -> liste de recettes
+ns.recipes = {}      -- every recipe the addon knows
+ns.byKey = {}        -- recipe key -> recipe
+ns.byRecipeID = {}   -- recipe (spell) id -> recipe
+ns.byReagent = {}    -- reagent id -> list of recipes
 
--- Une recette est identifiée par "métier:objet créé", ou "s:id de sort"
--- pour les recettes qui ne créent pas d'objet (enchantements).
+-- A recipe is keyed by "profession:created item", or "s:spell id" for
+-- recipes that create no item (enchants).
 local function RecipeKey(prof, itemID, recipeID)
     if itemID and itemID > 0 then
         return string.format("%d:%d", prof, itemID)
@@ -65,7 +65,7 @@ local function BuildIndex()
             key = RecipeKey(row[1], row[2], row[4]),
         })
     end
-    -- Recettes découvertes en jeu (nouveautés de Forever, enchantements...).
+    -- Recipes found in game (Forever additions, enchants...).
     for recipeID, s in pairs(UsedInDB.scanned) do
         AddRecipe({
             prof = s.p, item = s.out, skill = s.sk or 0, reagents = s.r,
@@ -74,7 +74,7 @@ local function BuildIndex()
     end
 end
 
--- Personnages ----------------------------------------------------------------
+-- Characters -------------------------------------------------------------------
 
 local function CharKey()
     local name, realm = UnitFullName("player")
@@ -97,8 +97,8 @@ local function CurrentChar()
 end
 ns.CurrentChar = CurrentChar
 
--- Métiers connus du personnage. Forever a remplacé GetSkillLineInfo() et
--- GetProfessions() par C_SkillInfo ; on garde les anciennes fonctions en repli.
+-- Professions of the character. Forever replaced GetSkillLineInfo() and
+-- GetProfessions() with C_SkillInfo; the old functions are kept as a fallback.
 local function UpdateProfessions()
     local c = CurrentChar()
     local found = {}
@@ -128,7 +128,7 @@ function ns.ProfessionName(skillLine)
     return ns.ProfessionNames[skillLine] or string.format("#%d", skillLine)
 end
 
--- Lecture des recettes à l'ouverture d'une fenêtre de métier --------------------
+-- Read recipes when a profession window opens -----------------------------------
 
 local function ScanOpenProfession()
     if not (C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs) then return end
@@ -196,7 +196,7 @@ local function QueueScan()
     end)
 end
 
--- Requête principale ------------------------------------------------------------
+-- Main query --------------------------------------------------------------------
 
 local function CharsInScope()
     if UsedInDB.settings.accountWide then
@@ -226,8 +226,8 @@ local function ClassColoredName(c)
     return name
 end
 
--- Personnages du compte qui connaissent une recette, en couleur de classe.
--- Sans l'option « tous mes personnages », seul le personnage actuel compte.
+-- Account characters who know a recipe, in class color.
+-- Without the "all my characters" option, only the current character counts.
 function ns.KnownBy(r)
     local names = {}
     if not UsedInDB.settings.showKnownBy then return names end
@@ -244,7 +244,7 @@ end
 
 ns.CHECK = "|TInterface\\RaidFrame\\ReadyCheck-Ready:0|t"
 
--- « Alvyre, Bob +2 » : les deux premiers noms puis le nombre restant.
+-- "Alvyre, Bob +2": the first two names, then how many more.
 function ns.ShortNames(names, max)
     max = max or 2
     if #names <= max then return table.concat(names, ", ") end
@@ -268,7 +268,7 @@ function ns.GetRecipesFor(itemID)
     for _, r in ipairs(list) do
         if Allowed(r, chars) then table.insert(result, r) end
     end
-    -- Option : d'abord les recettes connues du personnage actif.
+    -- Option: recipes known by the active character first.
     local s = UsedInDB.settings
     local learned = s.knownFirst and not s.onlyMyProfessions and CurrentChar().learned
     table.sort(result, function(a, b)
@@ -283,17 +283,17 @@ function ns.GetRecipesFor(itemID)
     return result
 end
 
--- Couleurs de difficulté des métiers, comme dans la fenêtre de métier du jeu.
+-- Profession difficulty colors, as in the game's profession window.
 local DIFFICULTY = {
-    impossible = "ffff1a1a", -- rouge : niveau trop bas pour l'apprendre
+    impossible = "ffff1a1a", -- red: skill too low to learn it
     optimal = "ffff8040",    -- orange
-    medium = "ffffff00",     -- jaune
-    easy = "ff40bf40",       -- vert
-    trivial = "ff808080",    -- gris
+    medium = "ffffff00",     -- yellow
+    easy = "ff40bf40",       -- green
+    trivial = "ff808080",    -- grey
 }
 
--- « Couture 75 », avec le niveau coloré selon la compétence du personnage actuel.
--- profile : personnage dont on prend le niveau (par défaut le personnage actif).
+-- "Tailoring 75", with the level colored by the current character's skill.
+-- profile: character whose skill is used (the active character by default).
 function ns.ProfessionText(r, profile)
     local name = ns.ProfessionName(r.prof)
     if not r.skill or r.skill <= 0 then return name end
@@ -312,7 +312,7 @@ function ns.ProfessionText(r, profile)
     return string.format("%s %d", name, r.skill)
 end
 
--- Nom affichable d'une recette (objet créé ou nom du sort).
+-- Display name of a recipe (created item or spell name).
 function ns.RecipeLabel(r)
     if r.item and r.item > 0 then
         local name, link = C_Item.GetItemInfo(r.item)
@@ -326,7 +326,7 @@ function ns.RecipeLabel(r)
     return r.name or string.format("spell:%d", r.recipeID or 0)
 end
 
--- Recherche d'un composant par son nom (noms localisés du client).
+-- Find a reagent by name (client's localized names).
 function ns.FindReagentsByName(text)
     text = strlower(strtrim(text or ""))
     local found = {}
@@ -351,13 +351,13 @@ function ns.PreloadReagentNames()
     end
 end
 
--- Extrait l'id d'objet d'un lien ou d'un texte "item:1234".
+-- Extract the item id from a link or an "item:1234" text.
 function ns.ItemIDFromText(text)
     local id = text and text:match("item:(%d+)")
     return id and tonumber(id)
 end
 
--- Événements ------------------------------------------------------------------
+-- Events -----------------------------------------------------------------------
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
@@ -380,7 +380,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         UsedInDB.mailUI.folded = UsedInDB.mailUI.folded or {}
         BuildIndex()
     elseif event == "PLAYER_LOGIN" then
-        -- Anciennes versions : verrous communs au compte. On les donne au premier perso connecté.
+        -- Older versions: account-wide locks. Give them to the first character logged in.
         if next(UsedInDB.locked) then
             local me = CurrentChar()
             me.locked = me.locked or {}
@@ -400,7 +400,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
 end)
 
--- Commande /usedin --------------------------------------------------------------
+-- /usedin command ---------------------------------------------------------------
 
 SLASH_USEDIN1 = "/usedin"
 SlashCmdList.USEDIN = function(msg)

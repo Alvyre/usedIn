@@ -1,8 +1,8 @@
 local _, ns = ...
 local L = ns.L
 
--- Bouton rond sur le bord de la minicarte : clic gauche ouvre /usedin,
--- clic droit ouvre les options, glisser le déplace autour de la carte.
+-- Round button on the minimap edge: left-click opens /usedin,
+-- right-click opens the settings, drag moves it around the map.
 
 local button
 
@@ -38,12 +38,12 @@ local function Create()
 
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetSize(17, 17)
-    icon:SetTexture("Interface\\Icons\\INV_Scroll_03") -- parchemin de recette
+    icon:SetTexture("Interface\\Icons\\INV_Scroll_03") -- recipe scroll
     icon:SetTexCoord(0.05, 0.95, 0.05, 0.95)
     icon:SetPoint("TOPLEFT", 7, -6)
 
-    -- Sceau de cire rouge dans le coin bas-droit du parchemin, avec un « ? » crème.
-    -- Le cercle vient du masque rond des portraits, teinté en rouge, sur un cercle sombre.
+    -- Red wax seal in the bottom-right corner of the scroll, with a cream "?".
+    -- The circle is the round portrait mask, tinted red, on a dark circle.
     local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
     local sealEdge = button:CreateTexture(nil, "OVERLAY", nil, 1)
     sealEdge:SetTexture(CIRCLE)
@@ -103,7 +103,7 @@ function ns.UpdateMinimapButton()
     end
 end
 
--- Entrée dans le menu des addons de la minicarte (client Mainline), déclarée dans le .toc.
+-- Entry in the minimap addon menu (Mainline client), declared in the .toc.
 function UsedIn_OnAddonCompartmentClick(_, mouse)
     if mouse == "RightButton" then ns.OpenOptions() else ns.ToggleWindow() end
 end
