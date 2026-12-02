@@ -7,6 +7,7 @@ local function AddLines(tooltip, itemID)
     local recipes = ns.GetRecipesFor(itemID)
     if #recipes == 0 then return end
     tooltip.usedInDone = itemID
+    tooltip.usedInPending = nil
 
     tooltip:AddLine(" ")
     tooltip:AddLine(string.format(L.USED_IN_COUNT, #recipes), NORMAL_FONT_COLOR:GetRGB())
@@ -18,7 +19,9 @@ local function AddLines(tooltip, itemID)
         end
         local known = ns.KnownBy(r)
         -- The item link already carries the created item's quality color.
-        local left = string.format("%s x%d", ns.RecipeLabel(r), ns.QuantityOf(r, itemID))
+        local label, placeholder = ns.RecipeLabel(r)
+        if placeholder then tooltip.usedInPending = true end
+        local left = string.format("%s x%d", label, ns.QuantityOf(r, itemID))
         if #known > 0 then
             left = string.format("%s %s", ns.CHECK, left)
         end
@@ -32,7 +35,26 @@ end
 
 local function ClearMark(tooltip)
     tooltip.usedInDone = nil
+    tooltip.usedInPending = nil
 end
+
+-- A created item wasn't loaded when the tooltip was built: rebuild the tooltip
+-- once the data arrives, so the placeholder becomes the real item link.
+local refreshQueued = false
+ns.OnItemInfoReceived(function()
+    if refreshQueued then return end
+    refreshQueued = true
+    C_Timer.After(0.2, function()
+        refreshQueued = false
+        for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+            if tt:IsShown() and tt.usedInPending and tt.RefreshData then
+                tt.usedInDone = nil
+                tt.usedInPending = nil
+                pcall(tt.RefreshData, tt)
+            end
+        end
+    end)
+end)
 
 if TooltipDataProcessor and Enum.TooltipDataType then
     -- Modern API (Mainline client, used by Forever).

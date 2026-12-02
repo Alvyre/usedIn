@@ -50,6 +50,25 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.6",
+        enUS = {
+            "Search window, tooltip and mailbox: items the game hadn't loaded yet no longer show up as a broken link. UsedIn shows the recipe name while it waits, then the real link as soon as the server sends it.",
+            "Items the server doesn't know yet show as \"Unknown item\" instead of reloading the window in a loop.",
+        },
+        frFR = {
+            "Fenêtre de recherche, infobulle et boîte aux lettres : les objets pas encore chargés par le jeu ne s'affichent plus en lien cassé. UsedIn montre le nom de la recette en attendant, puis le vrai lien dès que le serveur l'envoie.",
+            "Les objets que le serveur ne connaît pas encore s'affichent en « Objet inconnu » au lieu de recharger la fenêtre en boucle.",
+        },
+        deDE = {
+            "Suchfenster, Tooltip und Briefkasten: Gegenstände, die das Spiel noch nicht geladen hat, erscheinen nicht mehr als defekter Link. UsedIn zeigt bis dahin den Rezeptnamen und dann den echten Link, sobald der Server ihn schickt.",
+            "Gegenstände, die der Server noch nicht kennt, erscheinen als „Unbekannter Gegenstand“, statt das Fenster ständig neu zu laden.",
+        },
+        esES = {
+            "Ventana de búsqueda, descripción emergente y buzón: los objetos que el juego aún no había cargado ya no aparecen como enlace roto. UsedIn muestra el nombre de la receta mientras espera y luego el enlace real en cuanto llega del servidor.",
+            "Los objetos que el servidor aún no conoce aparecen como «Objeto desconocido» en lugar de recargar la ventana sin parar.",
+        },
+    },
+    {
         version = "0.3.5",
         enUS = {
             "Wish shortcut (Alt+Shift-click) on a stack in your bags: the game's split window no longer opens.",

@@ -366,19 +366,83 @@ function ns.ProfessionText(r, profile)
     return string.format("%s %d", name, r.skill)
 end
 
--- Display name of a recipe (created item or spell name).
-function ns.RecipeLabel(r)
-    if r.item and r.item > 0 then
-        local name, link = C_Item.GetItemInfo(r.item)
-        if link then return link end
-        C_Item.RequestLoadItemDataByID(r.item)
-        return r.name or string.format("item:%d", r.item)
-    end
+-- Item cache ---------------------------------------------------------------------
+-- The client only knows the items it has already seen. For the others,
+-- C_Item.GetItemInfo returns nil until the server sends the data, then the game
+-- fires GET_ITEM_INFO_RECEIVED(itemID, success). success = false means the server
+-- doesn't know the item (not released yet on Forever, for instance).
+
+local RETRY_DELAY = 10      -- seconds before asking again for an item still missing
+local requestedAt = {}      -- itemID -> GetTime() of the last request
+ns.unknownItems = {}        -- itemID -> true when the server answered "no such item"
+
+-- Ask the server for an item, at most once every RETRY_DELAY seconds.
+-- Asking on every refresh would make the window refresh forever.
+function ns.RequestItem(itemID)
+    if not itemID or ns.unknownItems[itemID] then return end
+    local now = GetTime()
+    if requestedAt[itemID] and now - requestedAt[itemID] < RETRY_DELAY then return end
+    requestedAt[itemID] = now
+    C_Item.RequestLoadItemDataByID(itemID)
+end
+
+-- Chat link of an item, or nil while its data is missing.
+-- A link built before the name is known shows "[]": treat it as missing.
+function ns.ItemLink(itemID)
+    if not itemID then return nil end
+    local _, link = C_Item.GetItemInfo(itemID)
+    if link and not link:find("[]", 1, true) then return link end
+    ns.RequestItem(itemID)
+    return nil
+end
+
+-- Text that shows an item: its link when the data is there, else a plain
+-- placeholder (the given name, "Unknown item (1234)" or "Loading...").
+-- The window refreshes itself when the data arrives.
+function ns.ItemText(itemID, fallbackName)
+    local link = ns.ItemLink(itemID)
+    if link then return link end
+    if fallbackName and fallbackName ~= "" then return fallbackName end
+    if ns.unknownItems[itemID] then return string.format(L.ITEM_UNKNOWN, itemID) end
+    return string.format("|cff808080%s|r", L.ITEM_LOADING)
+end
+
+-- Spell name of a recipe. Spells are in the client files, so the name is there
+-- even when the created item is not loaded yet.
+local function RecipeSpellName(r)
     if not r.name and r.recipeID and C_Spell and C_Spell.GetSpellName then
         r.name = C_Spell.GetSpellName(r.recipeID)
     end
-    return r.name or string.format("spell:%d", r.recipeID or 0)
+    return r.name
 end
+
+-- Display name of a recipe (created item, else spell name).
+-- The second value is true when the text is a placeholder (item data missing).
+function ns.RecipeLabel(r)
+    if r.item and r.item > 0 then
+        local link = ns.ItemLink(r.item)
+        if link then return link, false end
+        return ns.ItemText(r.item, RecipeSpellName(r)), true
+    end
+    return RecipeSpellName(r) or string.format("spell:%d", r.recipeID or 0), false
+end
+
+-- Functions called when an item's data arrives (or the server says it doesn't exist).
+local itemListeners = {}
+function ns.OnItemInfoReceived(callback)
+    table.insert(itemListeners, callback)
+end
+
+local itemFrame = CreateFrame("Frame")
+itemFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+itemFrame:SetScript("OnEvent", function(_, _, itemID, success)
+    if not itemID then return end
+    if success == false then ns.unknownItems[itemID] = true end
+    requestedAt[itemID] = nil
+    for _, callback in ipairs(itemListeners) do
+        pcall(callback, itemID, success)
+    end
+end)
 
 -- Find a reagent by name (client's localized names).
 function ns.FindReagentsByName(text)
@@ -401,7 +465,7 @@ function ns.PreloadReagentNames()
     if ns.preloaded then return end
     ns.preloaded = true
     for id in pairs(ns.byReagent) do
-        C_Item.RequestLoadItemDataByID(id)
+        ns.RequestItem(id)
     end
 end
 

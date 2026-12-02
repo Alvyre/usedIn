@@ -132,9 +132,7 @@ function ns.LearnLines(r)
     end
 
     if info.t then
-        local _, link = C_Item.GetItemInfo(info.t)
-        if not link then C_Item.RequestLoadItemDataByID(info.t) end
-        add(string.format(L.LABEL, L.SRC_RECIPE_ITEM, link or string.format("item:%d", info.t)))
+        add(string.format(L.LABEL, L.SRC_RECIPE_ITEM, ns.ItemText(info.t)))
     end
     if info.r then
         for i = 1, #info.r, 2 do
@@ -165,9 +163,8 @@ end
 local function RecipeLink(r)
     local info = r.recipeID and ns.RecipeSources and ns.RecipeSources[r.recipeID]
     if info and info.t then
-        local _, link = C_Item.GetItemInfo(info.t)
+        local link = ns.ItemLink(info.t)
         if link then return link end
-        C_Item.RequestLoadItemDataByID(info.t)
     end
     if r.recipeID and C_TradeSkillUI and C_TradeSkillUI.GetRecipeLink then
         local ok, link = pcall(C_TradeSkillUI.GetRecipeLink, r.recipeID)
@@ -178,8 +175,7 @@ local function RecipeLink(r)
         if link then return link end
     end
     if r.item and r.item > 0 then
-        local _, link = C_Item.GetItemInfo(r.item)
-        return link
+        return ns.ItemLink(r.item)
     end
 end
 

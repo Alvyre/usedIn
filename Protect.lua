@@ -27,8 +27,7 @@ end
 function ns.SetLocked(itemID, locked)
     if not itemID then return end
     MyLocks()[itemID] = locked and true or nil
-    local _, link = C_Item.GetItemInfo(itemID)
-    print(string.format(locked and L.LOCKED_MSG or L.UNLOCKED_MSG, link or string.format("item:%d", itemID)))
+    print(string.format(locked and L.LOCKED_MSG or L.UNLOCKED_MSG, ns.ItemText(itemID)))
     ns.RefreshWindow()
 end
 
@@ -82,8 +81,7 @@ local function ShowWarning(anchor, itemID, recipes)
     end
     warning:SetOwner(anchor or UIParent, anchor and "ANCHOR_TOP" or "ANCHOR_CURSOR")
     warning:AddLine(L.WARN_TITLE, 1, 0.2, 0.2)
-    local _, link = C_Item.GetItemInfo(itemID)
-    warning:AddLine(string.format(L.WARN_USEFUL, link or string.format("item:%d", itemID)), 1, 1, 1, true)
+    warning:AddLine(string.format(L.WARN_USEFUL, ns.ItemText(itemID)), 1, 1, 1, true)
     for i, r in ipairs(recipes) do
         if i > 5 then
             warning:AddLine(string.format(L.AND_MORE, #recipes - 5), 0.6, 0.6, 0.6)
@@ -156,8 +154,7 @@ local function AskBuyback(index, itemID, recipes)
         OnAccept = function(_, data) BuybackItem(data) end,
         OnHide = HideWarning,
     }
-    local _, link = C_Item.GetItemInfo(itemID)
-    StaticPopupDialogs.USEDIN_BUYBACK.text = string.format(L.WARN_SOLD, link or string.format("item:%d", itemID))
+    StaticPopupDialogs.USEDIN_BUYBACK.text = string.format(L.WARN_SOLD, ns.ItemText(itemID))
     local dialog = StaticPopup_Show("USEDIN_BUYBACK", nil, nil, index)
     if dialog then
         if recipes then ShowWarning(dialog, itemID, recipes) end
@@ -204,8 +201,7 @@ local function AskAuction(itemID, remove)
         hideOnEscape = true,
         OnAccept = function(_, data) if data then pcall(data) end end,
     }
-    local _, link = C_Item.GetItemInfo(itemID)
-    StaticPopupDialogs.USEDIN_AUCTION.text = string.format(L.WARN_AUCTION, link or string.format("item:%d", itemID))
+    StaticPopupDialogs.USEDIN_AUCTION.text = string.format(L.WARN_AUCTION, ns.ItemText(itemID))
     StaticPopup_Show("USEDIN_AUCTION", nil, nil, remove)
 end
 
@@ -261,8 +257,7 @@ local function AskTrade(itemID, slot)
             end
         end,
     }
-    local _, link = C_Item.GetItemInfo(itemID)
-    StaticPopupDialogs.USEDIN_TRADE.text = string.format(L.WARN_TRADE, link or string.format("item:%d", itemID))
+    StaticPopupDialogs.USEDIN_TRADE.text = string.format(L.WARN_TRADE, ns.ItemText(itemID))
     StaticPopup_Show("USEDIN_TRADE", nil, nil, slot)
 end
 

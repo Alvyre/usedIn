@@ -20,8 +20,7 @@ function ns.SetWished(itemID, wished)
     if not itemID then return end
     MyWishes()[itemID] = wished and true or nil
     ns.QueueProfileBroadcast()
-    local _, link = C_Item.GetItemInfo(itemID)
-    print(string.format(wished and L.WISHED_MSG or L.UNWISHED_MSG, link or string.format("item:%d", itemID)))
+    print(string.format(wished and L.WISHED_MSG or L.UNWISHED_MSG, ns.ItemText(itemID)))
     ns.RefreshWindow()
 end
 

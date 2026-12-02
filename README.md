@@ -132,4 +132,4 @@ No external dependency: the Forever client already provides what is needed (sett
 
 ## License
 
-GPL-3.0 (see `LICENSE`). Recipe data comes from [SkillUp Forever](https://github.com/cjber/skillup-forever), also GPL-3.0. Learning sources come from [WhatsTraining](https://github.com/fusionpit/WhatsTraining), MIT license (Copyright (c) 2019), compatible with GPL-3.0. NPC data comes from [QuestieDB](https://github.com/Questie/QuestieDB), which the Questie team allows to be reused under GPL-3.0.
+GPL-3.0 (see `LICENSE`). Recipe data comes from [SkillUp Forever](https://github.com/cjber/skillup-forever), also GPL-3.0. Learning sources come from [WhatsTraining](https://github.com/fusionpit/WhatsTraining), MIT license (Copyright (c) 2019), compatible with GPL-3.0. NPC data comes from [QuestieDB](https://github.com/Questie/QuestieDB), which the Questie team allows to be reused under GPL-3.0. The full MIT text ships in `LICENSES/WhatsTraining-MIT.txt`, and `CREDITS.md` lists every source inside the addon package.

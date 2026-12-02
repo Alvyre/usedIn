@@ -159,8 +159,7 @@ function ns.MailDebug()
             local realm = RealmOf(key, myRealm)
             local wishes = {}
             for itemID in pairs(c.wished or {}) do
-                local _, link = C_Item.GetItemInfo(itemID)
-                table.insert(wishes, link or tostring(itemID))
+                table.insert(wishes, ns.ItemText(itemID))
             end
             local status
             if c.faction ~= myFaction then
@@ -567,7 +566,7 @@ local function Layout(list)
                 row:SetPoint("RIGHT", panel.content, "RIGHT")
                 row.icon:SetTexture(C_Item.GetItemIconByID(e.itemID))
                 row.count:SetText(e.count > 1 and e.count or "")
-                row.text:SetText(e.link or string.format("item:%d", e.itemID))
+                row.text:SetText(e.link or ns.ItemText(e.itemID))
                 row.reason:SetText(e.reason)
                 row:Show()
                 y = y + ITEM_HEIGHT

@@ -50,7 +50,9 @@ local function GetRow(i)
 
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        if self.itemID then
+        -- An item the server doesn't know would show "Retrieving item information"
+        -- forever: show the recipe spell instead.
+        if self.itemID and not (ns.unknownItems[self.itemID] and self.recipe and self.recipe.recipeID) then
             GameTooltip:SetItemByID(self.itemID)
         elseif self.recipe and self.recipe.recipeID then
             GameTooltip:SetSpellByID(self.recipe.recipeID) -- enchants: no created item
@@ -74,7 +76,7 @@ local function GetRow(i)
             if self.recipe then
                 ns.ShareRecipe(self.recipe)
             elseif self.itemID then
-                local _, link = C_Item.GetItemInfo(self.itemID)
+                local link = ns.ItemLink(self.itemID)
                 if link then ChatEdit_InsertLink(link) end
             end
         elseif self.selectable then
@@ -212,10 +214,8 @@ function ns.ShowItem(itemID)
     ns.ShowWindow()
     SetTab("search")
     win.currentItem = itemID
-    local _, link = C_Item.GetItemInfo(itemID)
-    if not link then C_Item.RequestLoadItemDataByID(itemID) end
     local recipes = ns.GetRecipesFor(itemID, win.filters)
-    SetHeader(itemID, string.format("%s — %s", link or string.format("item:%d", itemID),
+    SetHeader(itemID, string.format("%s — %s", ns.ItemText(itemID),
         #recipes > 0 and string.format(L.RECIPES, #recipes) or L.NO_RESULT))
 
     local entries = {}
@@ -252,12 +252,10 @@ local function ShowItemList(kind)
     SetHeader(nil, string.format(kind == "wishes" and L.WISHED_LIST or L.LOCKED_LIST, #list))
     local entries = {}
     for _, itemID in ipairs(list) do
-        local name, link = C_Item.GetItemInfo(itemID)
-        if not name then C_Item.RequestLoadItemDataByID(itemID) end
         table.insert(entries, {
             itemID = itemID,
             selectable = true,
-            text = link or string.format("item:%d", itemID),
+            text = ns.ItemText(itemID),
             right = string.format(L.RECIPES, #ns.GetRecipesFor(itemID, win.filters)),
         })
     end
@@ -517,7 +515,7 @@ local function SendItem(i)
         local e = self.entry
         if not e then return end
         if IsModifiedClick("CHATLINK") then
-            local _, link = C_Item.GetItemInfo(e.itemID)
+            local link = e.link or ns.ItemLink(e.itemID)
             if link then ChatEdit_InsertLink(link) end
         else
             win.search:SetText("")
@@ -679,7 +677,7 @@ function ns.RefreshSendView()
                 row:SetPoint("RIGHT", send.content, "RIGHT")
                 row.icon:SetTexture(C_Item.GetItemIconByID(e.itemID))
                 row.count:SetText(e.count > 1 and e.count or "")
-                row.text:SetText(e.link or string.format("item:%d", e.itemID))
+                row.text:SetText(e.link or ns.ItemText(e.itemID))
                 row.reason:SetText(e.reason)
                 row:Show()
                 y = y + SEND_ITEM_H
@@ -933,10 +931,10 @@ local function CreateWindow()
     CreateSendView()
     CreateTabs()
 
-    -- Refresh the display when the game receives missing item names.
-    win:RegisterEvent("GET_ITEM_INFO_RECEIVED")
-    win:SetScript("OnEvent", function()
-        if win.refreshPending then return end
+    -- Refresh the display when the game receives missing item data. Several items
+    -- often arrive together: one refresh 0.3 s after the first one is enough.
+    ns.OnItemInfoReceived(function()
+        if win.refreshPending or not win:IsShown() then return end
         win.refreshPending = true
         C_Timer.After(0.3, function()
             win.refreshPending = false
