@@ -50,6 +50,21 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.7",
+        enUS = {
+            "Tooltip and search window: recipes whose created item isn't in the game (shown as \"item:12779\") are now hidden and no longer counted.",
+        },
+        frFR = {
+            "Infobulle et fenêtre de recherche : les recettes dont l'objet créé n'existe pas en jeu (affichées « item:12779 ») sont maintenant masquées et ne sont plus comptées.",
+        },
+        deDE = {
+            "Tooltip und Suchfenster: Rezepte, deren hergestellter Gegenstand nicht im Spiel ist (angezeigt als „item:12779“), werden jetzt ausgeblendet und nicht mehr mitgezählt.",
+        },
+        esES = {
+            "Descripción emergente y ventana de búsqueda: las recetas cuyo objeto creado no está en el juego (mostradas como «item:12779») ahora se ocultan y ya no se cuentan.",
+        },
+    },
+    {
         version = "0.3.6",
         enUS = {
             "Search window, tooltip and mailbox: items the game hadn't loaded yet no longer show up as a broken link. UsedIn shows the recipe name while it waits, then the real link as soon as the server sends it.",

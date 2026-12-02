@@ -320,7 +320,7 @@ function ns.GetRecipesFor(itemID, filters)
     local chars = CharsInScope(f)
     local result = {}
     for _, r in ipairs(list) do
-        if Allowed(r, chars, f) then table.insert(result, r) end
+        if not ns.IsHiddenRecipe(r) and Allowed(r, chars, f) then table.insert(result, r) end
     end
     -- Option: recipes known by the active character first (pointless when only
     -- learned recipes are shown).
@@ -386,12 +386,30 @@ function ns.RequestItem(itemID)
     C_Item.RequestLoadItemDataByID(itemID)
 end
 
+-- True when a name is only a placeholder: empty, or "item:1234". Forever gives
+-- such names to items that are in the client files but not in the game.
+local function IsPlaceholderName(name)
+    return not name or name == "" or name:find("^item:%d+") ~= nil
+end
+ns.IsPlaceholderName = IsPlaceholderName
+
 -- Chat link of an item, or nil while its data is missing.
--- A link built before the name is known shows "[]": treat it as missing.
 function ns.ItemLink(itemID)
     if not itemID then return nil end
-    local _, link = C_Item.GetItemInfo(itemID)
-    if link and not link:find("[]", 1, true) then return link end
+    local name, link = C_Item.GetItemInfo(itemID)
+    if link then
+        -- Text shown by the link, between "|h[" and "]|h".
+        local shown = link:match("|h%[(.-)%]|h")
+        if not IsPlaceholderName(name) and (shown == nil or not IsPlaceholderName(shown)) then
+            return link
+        end
+        -- "item:1234" as name: the client has the item but no real name,
+        -- asking the server again won't help.
+        if name and name:find("^item:%d+") then
+            ns.unknownItems[itemID] = true
+            return nil
+        end
+    end
     ns.RequestItem(itemID)
     return nil
 end
@@ -407,12 +425,28 @@ function ns.ItemText(itemID, fallbackName)
     return string.format("|cff808080%s|r", L.ITEM_LOADING)
 end
 
+-- Recipes whose created item isn't in the game (unknown to the server, or only
+-- a placeholder "item:1234" name) are hidden everywhere, counts included.
+-- Items still loading stay visible: they show "Loading..." until the data arrives.
+function ns.IsHiddenRecipe(r)
+    local itemID = r.item
+    if not itemID or itemID <= 0 then return false end
+    if ns.unknownItems[itemID] then return true end
+    local name = C_Item.GetItemInfo(itemID)
+    if name and name:find("^item:%d+") then
+        ns.unknownItems[itemID] = true
+        return true
+    end
+    return false
+end
+
 -- Spell name of a recipe. Spells are in the client files, so the name is there
 -- even when the created item is not loaded yet.
 local function RecipeSpellName(r)
-    if not r.name and r.recipeID and C_Spell and C_Spell.GetSpellName then
+    if IsPlaceholderName(r.name) and r.recipeID and C_Spell and C_Spell.GetSpellName then
         r.name = C_Spell.GetSpellName(r.recipeID)
     end
+    if IsPlaceholderName(r.name) then return nil end
     return r.name
 end
 
@@ -451,7 +485,7 @@ function ns.FindReagentsByName(text)
     if text == "" then return found end
     for id in pairs(ns.byReagent) do
         local name = C_Item.GetItemNameByID(id)
-        if name and strfind(strlower(name), text, 1, true) then
+        if not ns.IsPlaceholderName(name) and strfind(strlower(name), text, 1, true) then
             table.insert(found, id)
         end
     end

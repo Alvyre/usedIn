@@ -145,7 +145,10 @@ end
 
 -- Item card: count, lock, counters, professions, interested characters.
 local function UpdateDetails(itemID)
-    local all = ns.byReagent[itemID] or {}
+    local all = {}
+    for _, r in ipairs(ns.byReagent[itemID] or {}) do
+        if not ns.IsHiddenRecipe(r) then table.insert(all, r) end
+    end
     local known, byProf, profOrder = 0, {}, {}
     for _, r in ipairs(all) do
         for _, c in pairs(UsedInDB.chars) do
