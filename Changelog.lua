@@ -2,8 +2,9 @@ local _, ns = ...
 
 -- Texts of the welcome window (first launch) and "What's new" (after an update).
 -- Versions go from newest to oldest.
--- For a new version: add an entry at the top of ns.Changelog and change
--- ## Version in UsedIn.toc.
+-- For a new version: add an entry at the top of ns.Changelog, change
+-- ## Version in UsedIn.toc and replace the text of CHANGELOG.md (CurseForge
+-- uses it as the file changelog, see .pkgmeta).
 
 local WELCOME = {
     enUS = {
@@ -49,6 +50,21 @@ local WELCOME = {
 }
 
 ns.Changelog = {
+    {
+        version = "0.3.8.2",
+        enUS = {
+            "Same content as 0.3.8, published again so that CurseForge lists it for WoW Forever.",
+        },
+        frFR = {
+            "Même contenu que la 0.3.8, publiée de nouveau pour que CurseForge la range bien dans WoW Forever.",
+        },
+        deDE = {
+            "Gleicher Inhalt wie 0.3.8, neu veröffentlicht, damit CurseForge sie für WoW Forever anzeigt.",
+        },
+        esES = {
+            "Mismo contenido que la 0.3.8, publicada de nuevo para que CurseForge la muestre para WoW Forever.",
+        },
+    },
     {
         version = "0.3.8",
         enUS = {

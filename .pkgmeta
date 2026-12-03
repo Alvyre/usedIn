@@ -1,6 +1,12 @@
 # CurseForge packager settings (used by the GitHub webhook on each tagged commit).
 package-as: UsedIn
 
+# CurseForge uses this file as the changelog of the uploaded file, so nothing
+# has to be edited by hand on CurseForge after a release.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 ignore:
   - tools
   - tests
