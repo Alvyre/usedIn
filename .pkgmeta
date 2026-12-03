@@ -3,5 +3,6 @@ package-as: UsedIn
 
 ignore:
   - tools
+  - tests
   - README.md
   - README.fr.md

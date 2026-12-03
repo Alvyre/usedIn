@@ -102,14 +102,24 @@ local function RecipeTaughtBy(itemID)
     return teach[itemID]
 end
 
+-- Professions read on each profile (window opened once), found from its learned
+-- recipes. Built once per profile, then emptied by each Suggestions() and
+-- UsefulTo() call so a new scan is seen.
+local checkedProfs = {}
+
 -- Has this profession been read on this character (window opened once)?
 -- If not, we can't tell whether it already knows the recipe.
 local function ProfessionChecked(profile, prof)
-    for key in pairs(profile.learned or {}) do
-        local r = ns.byKey[key]
-        if r and r.prof == prof then return true end
+    local profs = checkedProfs[profile]
+    if not profs then
+        profs = {}
+        for key in pairs(profile.learned or {}) do
+            local r = ns.byKey[key]
+            if r then profs[r.prof] = true end
+        end
+        checkedProfs[profile] = profs
     end
-    return false
+    return profs[prof] == true
 end
 
 -- A recipe is wanted by a character who has the profession and doesn't know it yet.
@@ -128,6 +138,16 @@ end
 local function Reason(itemID, recipient)
     local wishes = recipient.profile.wished
     local wanted = wishes and wishes[itemID] and true or false
+    -- "Could be useful" (not wished) can be turned off, separately for my characters
+    -- and for guild and friends.
+    if not wanted then
+        local s = UsedInDB.settings
+        if recipient.source == "own" then
+            if not s.usefulOwn then return end
+        elseif not s.usefulShared then
+            return
+        end
+    end
     local taught = RecipeTaughtBy(itemID)
     if taught then
         local text, unsure = RecipeReason(taught, recipient.profile)
@@ -177,6 +197,7 @@ end
 
 -- Characters (mine, guild, friends) this item would be useful to, for the /usedin window.
 function ns.UsefulTo(itemID)
+    wipe(checkedProfs)
     local list = {}
     for _, recipient in ipairs(Recipients()) do
         local reason = Reason(itemID, recipient)
@@ -187,13 +208,17 @@ function ns.UsefulTo(itemID)
     return list
 end
 
-local function IsBound(bag, slot)
+-- info: the slot's C_Container.GetContainerItemInfo(). Its isBound field saves
+-- building an ItemLocation for every slot; older clients without it use C_Item.IsBound.
+local function IsBound(info, bag, slot)
+    if info.isBound ~= nil then return info.isBound end
     if not (ItemLocation and C_Item.IsBound) then return false end
     local ok, bound = pcall(C_Item.IsBound, ItemLocation:CreateFromBagAndSlot(bag, slot))
     return ok and bound
 end
 
 local function Suggestions()
+    wipe(checkedProfs)
     local recipients = Recipients()
     local list = {}
     if #recipients == 0 then return list end
@@ -201,7 +226,7 @@ local function Suggestions()
     for bag = 0, lastBag do
         for slot = 1, C_Container.GetContainerNumSlots(bag) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
-            if info and info.itemID and not IsBound(bag, slot) then
+            if info and info.itemID and not IsBound(info, bag, slot) then
                 for _, recipient in ipairs(recipients) do
                     local reason, unsure, wanted = Reason(info.itemID, recipient)
                     if reason then
@@ -701,13 +726,19 @@ end
 
 -- immediate = true after a click (tab, fold): no delay.
 local pendingRefresh = false
+-- The window's "My characters" and "Guild and friends" tabs show the same
+-- suggestions: they are refreshed here too, with the same delay.
 function ns.RefreshMailPanel(immediate)
-    if ns.RefreshSendView then ns.RefreshSendView() end
-    if immediate then Refresh() return end
+    if immediate then
+        if ns.RefreshSendView then ns.RefreshSendView() end
+        Refresh()
+        return
+    end
     if pendingRefresh then return end
     pendingRefresh = true
     C_Timer.After(0.3, function()
         pendingRefresh = false
+        if ns.RefreshSendView then ns.RefreshSendView() end
         Refresh()
     end)
 end

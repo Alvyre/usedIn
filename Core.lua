@@ -24,6 +24,9 @@ local DEFAULTS = {
     mailPanel = true,
     shareGuild = true,
     shareFriends = true,
+    -- "Could be useful" suggestions (items nobody wished for). Wished items always show.
+    usefulOwn = true,      -- for my other characters
+    usefulShared = false,  -- for guild and friends: off to avoid unwanted mail
     minimapButton = true,
     minimapAngle = 225,
 }
@@ -100,7 +103,16 @@ local function CharKey()
     return string.format("%s-%s", name or "?", realm)
 end
 
+-- The active character can't change once logged in: CurrentChar() keeps it after
+-- PLAYER_LOGIN instead of asking the game again (it runs for every bag slot and
+-- tooltip line). PLAYER_ENTERING_WORLD reads the name, class and faction again.
+local loggedIn = false
+local currentKey, currentChar
+
 local function CurrentChar()
+    if currentChar and UsedInDB.chars[currentKey] == currentChar then
+        return currentChar
+    end
     local key = CharKey()
     local c = UsedInDB.chars[key]
     if not c then
@@ -111,9 +123,17 @@ local function CurrentChar()
     c.class = select(2, UnitClass("player"))
     c.realm = GetNormalizedRealmName and GetNormalizedRealmName() or c.realm
     c.faction = UnitFactionGroup("player")
+    if loggedIn then
+        currentKey, currentChar = key, c
+    end
     return c
 end
 ns.CurrentChar = CurrentChar
+
+-- Forget the kept character: the next CurrentChar() reads it from the game again.
+local function ResetCurrentChar()
+    currentKey, currentChar = nil, nil
+end
 
 -- Skill lines that are professions. C_SkillInfo also lists weapon skills, languages...
 local PROFESSIONS = {
@@ -254,7 +274,7 @@ local function CharsInScope(f)
     if f.accountWide then
         return UsedInDB.chars
     end
-    return { [CharKey()] = CurrentChar() }
+    return { CurrentChar() }
 end
 
 local function Allowed(r, chars, s)
@@ -310,6 +330,32 @@ function ns.QuantityOf(r, itemID)
         if r.reagents[i] == itemID then return r.reagents[i + 1] end
     end
     return 0
+end
+
+-- Number of recipes shown for an item, without building and sorting the list.
+-- filters: same as GetRecipesFor.
+function ns.CountRecipesFor(itemID, filters)
+    local list = ns.byReagent[itemID]
+    if not list then return 0 end
+    local f = filters or UsedInDB.settings
+    local chars = CharsInScope(f)
+    local n = 0
+    for _, r in ipairs(list) do
+        if not ns.IsHiddenRecipe(r) and Allowed(r, chars, f) then n = n + 1 end
+    end
+    return n
+end
+
+-- True when at least one recipe is shown for the item (stops at the first one).
+function ns.HasRecipesFor(itemID, filters)
+    local list = ns.byReagent[itemID]
+    if not list then return false end
+    local f = filters or UsedInDB.settings
+    local chars = CharsInScope(f)
+    for _, r in ipairs(list) do
+        if not ns.IsHiddenRecipe(r) and Allowed(r, chars, f) then return true end
+    end
+    return false
 end
 
 -- filters: the search window's own filters, or nil for the tooltip's (the settings).
@@ -478,19 +524,32 @@ itemFrame:SetScript("OnEvent", function(_, _, itemID, success)
     end
 end)
 
+-- Reagent names (as shown, and in lower case), kept once the client knows them:
+-- an item name doesn't change during the session. Missing and placeholder names
+-- are not kept, so they are asked again next time.
+local reagentNames, lowerNames = {}, {}
+
 -- Find a reagent by name (client's localized names).
 function ns.FindReagentsByName(text)
     text = strlower(strtrim(text or ""))
     local found = {}
     if text == "" then return found end
     for id in pairs(ns.byReagent) do
-        local name = C_Item.GetItemNameByID(id)
-        if not ns.IsPlaceholderName(name) and strfind(strlower(name), text, 1, true) then
+        local lower = lowerNames[id]
+        if not lower then
+            local name = C_Item.GetItemNameByID(id)
+            if not ns.IsPlaceholderName(name) then
+                lower = strlower(name)
+                reagentNames[id], lowerNames[id] = name, lower
+            end
+        end
+        if lower and strfind(lower, text, 1, true) then
             table.insert(found, id)
         end
     end
+    -- The sort compares names many times: use the kept ones, not the game API.
     table.sort(found, function(a, b)
-        return (C_Item.GetItemNameByID(a) or "") < (C_Item.GetItemNameByID(b) or "")
+        return reagentNames[a] < reagentNames[b]
     end)
     return found
 end
@@ -514,6 +573,7 @@ end
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("SKILL_LINES_CHANGED")
 frame:RegisterEvent("TRADE_SKILL_SHOW")
 frame:RegisterEvent("TRADE_SKILL_LIST_UPDATE")
@@ -532,6 +592,8 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         UsedInDB.mailUI.folded = UsedInDB.mailUI.folded or {}
         BuildIndex()
     elseif event == "PLAYER_LOGIN" then
+        loggedIn = true
+        ResetCurrentChar()
         -- Older versions: account-wide locks. Give them to the first character logged in.
         if next(UsedInDB.locked) then
             local me = CurrentChar()
@@ -543,6 +605,9 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if ns.InitOptions then ns.InitOptions() end
         ns.InitBags()
         ns.UpdateMinimapButton()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- Loading screen: read the character again (name, class and faction).
+        ResetCurrentChar()
     elseif event == "SKILL_LINES_CHANGED" then
         UpdateProfessions()
         ns.RefreshBags()
@@ -599,20 +664,20 @@ SlashCmdList.USEDIN = function(msg)
     elseif msg:match("^lock ") or msg:match("^unlock ") then
         local itemID = ns.ItemIDFromText(msg) or tonumber(msg:match("%d+$") or "")
         if itemID then ns.SetLocked(itemID, msg:match("^lock ") ~= nil) end
-    elseif msg == "wishes" or msg == "souhaits" then
+    elseif msg == "wishes" then
         ns.ShowWishedList()
     elseif msg:match("^wish ") or msg:match("^unwish ") then
         local itemID = ns.ItemIDFromText(msg) or tonumber(msg:match("%d+$") or "")
         if itemID then ns.SetWished(itemID, msg:match("^wish ") ~= nil) end
-    elseif msg == "mail" or msg == "courrier" then
+    elseif msg == "mail" then
         ns.MailDebug()
-    elseif msg == "profs" or msg == "metiers" or msg == "métiers" then
+    elseif msg == "profs" then
         ns.ProfessionDebug()
-    elseif msg == "welcome" or msg == "bienvenue" then
+    elseif msg == "welcome" then
         ns.ShowWelcome()
-    elseif msg == "news" or msg == "nouveautes" or msg == "nouveautés" then
+    elseif msg == "news" then
         ns.ShowNews()
-    elseif msg == "help" or msg == "aide" then
+    elseif msg == "help" then
         print(L.HELP)
     else
         ns.ShowWindow(msg)

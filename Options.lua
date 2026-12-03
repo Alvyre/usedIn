@@ -203,6 +203,10 @@ function ns.InitOptions()
         AddCheckbox(cat, "mailPanel", L.OPT_MAIL, L.OPT_MAIL_DESC)
         AddCheckbox(cat, "shareGuild", L.OPT_SHARE_GUILD, L.OPT_SHARE_GUILD_DESC)
         AddCheckbox(cat, "shareFriends", L.OPT_SHARE_FRIENDS, L.OPT_SHARE_FRIENDS_DESC)
+        -- "Could be useful" suggestions: the mail panel and the window's tabs follow them.
+        local function RefreshMail() if ns.RefreshMailPanel then ns.RefreshMailPanel() end end
+        AddCheckbox(cat, "usefulOwn", L.OPT_USEFUL_OWN, L.OPT_USEFUL_OWN_DESC, RefreshMail)
+        AddCheckbox(cat, "usefulShared", L.OPT_USEFUL_SHARED, L.OPT_USEFUL_SHARED_DESC, RefreshMail)
 
         Section(L.OPT_SECTION_MISC)
         AddCheckbox(cat, "minimapButton", L.OPT_MINIMAP, L.OPT_MINIMAP_DESC)

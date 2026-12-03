@@ -50,6 +50,30 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.8",
+        enUS = {
+            "Mail panel and window tabs: two new settings (Mail and sharing) for the \"Could be useful\" suggestions, the items nobody asked for. For your characters: on. For your guild and friends: off by default, so you only see the items they wished for and send nothing unwanted.",
+            "Wished items always show, whatever these settings.",
+            "Faster: the search waits until you stop typing, and the bags, tooltip and mail panel do less work when your bags change.",
+        },
+        frFR = {
+            "Panneau du courrier et onglets de la fenêtre : deux nouveaux paramètres (Courrier et partage) pour les suggestions « Peut lui servir », les objets que personne n'a demandés. Pour vos persos : activé. Pour la guilde et les amis : désactivé par défaut, vous ne voyez que les objets qu'ils ont souhaités et n'envoyez rien d'inutile.",
+            "Les objets souhaités s'affichent toujours, quels que soient ces paramètres.",
+            "Plus rapide : la recherche attend que vous arrêtiez de taper, et les sacs, l'infobulle et le panneau du courrier travaillent moins quand vos sacs changent.",
+            "Les commandes n'ont plus d'alias en français : utilisez /usedin wishes, mail, profs, welcome, news et help.",
+        },
+        deDE = {
+            "Post-Fenster und Reiter des Fensters: zwei neue Einstellungen (Post und Teilen) für die Vorschläge „Könnte nützen“, also Gegenstände, nach denen niemand gefragt hat. Für deine Charaktere: an. Für Gilde und Freunde: standardmäßig aus, du siehst nur ihre Wunschgegenstände und verschickst nichts Unnötiges.",
+            "Wunschgegenstände erscheinen immer, egal wie diese Einstellungen stehen.",
+            "Schneller: Die Suche wartet, bis du aufhörst zu tippen, und Taschen, Tooltip und Post-Fenster arbeiten weniger, wenn sich deine Taschen ändern.",
+        },
+        esES = {
+            "Panel del correo y pestañas de la ventana: dos ajustes nuevos (Correo y compartir) para las sugerencias «Le puede servir», los objetos que nadie ha pedido. Para tus personajes: activado. Para hermandad y amigos: desactivado por defecto, solo ves los objetos que desean y no envías nada inútil.",
+            "Los objetos deseados siempre aparecen, sea cual sea el ajuste.",
+            "Más rápido: la búsqueda espera a que dejes de escribir, y las bolsas, la descripción emergente y el panel del correo trabajan menos cuando cambian tus bolsas.",
+        },
+    },
+    {
         version = "0.3.7",
         enUS = {
             "Tooltip and search window: recipes whose created item isn't in the game (shown as \"item:12779\") are now hidden and no longer counted.",

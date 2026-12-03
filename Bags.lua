@@ -16,7 +16,7 @@ end
 local function IsUsed(itemID)
     local used = cache[itemID]
     if used == nil then
-        used = #ns.GetRecipesFor(itemID) > 0
+        used = ns.HasRecipesFor(itemID)
         cache[itemID] = used
     end
     return used

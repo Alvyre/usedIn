@@ -5,6 +5,7 @@ local ROW_HEIGHT = 22
 local COL_PROF_W = 120
 local COL_CHARS_W = 130
 local MAX_ROWS = 300
+local SEARCH_DELAY = 0.2 -- seconds without typing before the search runs
 local win, rows = nil, {}
 local RefreshContent -- defined at the end of the file
 local SetTab, CreateTabs, CreateSendView -- tabs: defined below the search screen
@@ -259,7 +260,7 @@ local function ShowItemList(kind)
             itemID = itemID,
             selectable = true,
             text = ns.ItemText(itemID),
-            right = string.format(L.RECIPES, #ns.GetRecipesFor(itemID, win.filters)),
+            right = string.format(L.RECIPES, ns.CountRecipesFor(itemID, win.filters)),
         })
     end
     SetRows(entries, kind)
@@ -319,7 +320,7 @@ local function Search(text)
             itemID = fid,
             selectable = true,
             text = C_Item.GetItemNameByID(fid),
-            right = string.format(L.RECIPES, #ns.GetRecipesFor(fid, win.filters)),
+            right = string.format(L.RECIPES, ns.CountRecipesFor(fid, win.filters)),
         })
     end
     SetRows(entries, string.format("search:%s", text))
@@ -604,9 +605,8 @@ CreateSendView = function()
     send.updated = send:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     send.updated:SetPoint("RIGHT", sync, "LEFT", -6, 0)
 
-    -- Bags change: refresh the list (batched). The profile age changes over time.
-    send:RegisterEvent("BAG_UPDATE_DELAYED")
-    send:SetScript("OnEvent", function() ns.RefreshSendView() end)
+    -- Bags change: Mail.lua refreshes the list (ns.RefreshMailPanel, batched).
+    -- The profile age changes over time.
     local elapsed = 0
     send:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
@@ -622,7 +622,9 @@ function ns.RefreshSendView()
     if not (win and win:IsShown() and win.send and win.send:IsShown()) then return end
     local send, kind = win.send, win.tab
     send.title:SetText(kind == "own" and L.SEND_OWN_TITLE or L.SEND_SHARED_TITLE)
-    send.sub:SetText(kind == "own" and L.SEND_HINT or L.SEND_SHARED_HINT)
+    -- Guild and friends: with "Could be useful" off, only their wishes are listed.
+    local sharedHint = UsedInDB.settings.usefulShared and L.SEND_SHARED_HINT or L.SEND_SHARED_HINT_WISHED
+    send.sub:SetText(kind == "own" and L.SEND_HINT or sharedHint)
     local list = ns.SendSuggestions and ns.SendSuggestions(kind) or {}
 
     local groups, byKey = {}, {}
@@ -818,10 +820,24 @@ local function CreateWindow()
     search:SetHeight(22)
     search:SetPoint("TOPLEFT", slot, "TOPRIGHT", 14, 0)
     search:SetPoint("RIGHT", back, "LEFT", -10, 0)
-    search:SetScript("OnEnterPressed", function(self) Search(self:GetText()); self:ClearFocus() end)
+    -- Typing: search once the player pauses (SEARCH_DELAY), not on every key.
+    -- typedID numbers the keystrokes: a newer one, or Enter, cancels the pending search.
+    local typedID = 0
+    search:SetScript("OnEnterPressed", function(self)
+        typedID = typedID + 1
+        Search(self:GetText())
+        self:ClearFocus()
+    end)
     search:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     search:SetScript("OnTextChanged", function(self, userInput)
-        if userInput then Search(self:GetText()) end
+        if not userInput then return end
+        typedID = typedID + 1
+        local id = typedID
+        C_Timer.After(SEARCH_DELAY, function()
+            -- Skip it if the window closed or another tab hid the search box meanwhile.
+            if id ~= typedID or not self:IsVisible() then return end
+            Search(self:GetText())
+        end)
     end)
     win.search = search
 
