@@ -12,6 +12,8 @@ local L = ns.L
 --   H;seq;class;faction;profs      profile start (profs = "id:level,...")
 --   R;seq;recipes            learned recipes (several messages if needed)
 --   W;seq;items              wished items (UsedIn 0.3.4+)
+--   L;seq;skill;data;label   profession link of one profession (UsedIn 0.3.9+):
+--                            data = "trade:GUID:spell:skillLine", label = its name
 --   K;seq;items              locked items, sent by 0.3.3 and older: ignored
 --   E;seq                    profile end
 --
@@ -158,6 +160,16 @@ local function SendProfile(dest)
             end
         end
         if line ~= "" then Queue(string.format("A;%s;%s", seq, line), dest) end
+    end
+    -- Profession links (clickable in chat, read by FindMyCrafter). One short message
+    -- each. Older versions have no "L" branch and ignore them.
+    for skillLine, link in pairs(c.links or {}) do
+        if c.profs[skillLine] and type(link) == "table" then
+            local d, l = ns.CleanLinkData(link.d), ns.CleanLinkLabel(link.l)
+            if d and l then
+                Queue(string.format("L;%s;%s;%s;%s", seq, Encode(skillLine), d, l), dest)
+            end
+        end
     end
     Queue(string.format("E;%s", seq), dest)
 end
@@ -466,6 +478,15 @@ local function OnMessage(text, channel, rawSender, bn)
             name, class = CleanName(name), CleanClass(class)
             if name and class and #p.alts < MAX_ALTS then table.insert(p.alts, { name = name, class = class }) end
         end
+    elseif kind == "L" then
+        local p = pending[sender]
+        if not p or p.seq ~= f[2] then return end
+        local skill = f[3] and Decode(f[3])
+        local d, l = ns.CleanLinkData(f[4]), ns.CleanLinkLabel(f[5])
+        if skill and ns.PROFESSIONS[skill] and d and l then
+            p.links = p.links or {}
+            p.links[skill] = { d = d, l = l }   -- one link per profession
+        end
     elseif kind == "E" then
         local p = pending[sender]
         if not p or p.seq ~= f[2] then return end
@@ -507,6 +528,7 @@ local function OnMessage(text, channel, rawSender, bn)
             fullName = key,
             class = p.class, faction = p.faction,
             profs = p.profs, learned = p.learned, wished = p.wished,
+            links = p.links,    -- nil when the profile has no profession link
             -- A guildmate who is also a friend stays under "Guild", whatever the channel.
             source = (channel == "GUILD" or IsGuildmate(key) or IsGuildmate(rawSender) or (old and old.source == "guild"
                 and time() - (old.time or 0) < MAX_AGE)) and "guild" or "friend",
@@ -534,6 +556,7 @@ local function MergeFirstNames()
                 if p.friend then long.friend = true end
                 if (p.time or 0) > (long.time or 0) then
                     long.profs, long.learned, long.wished, long.time = p.profs, p.learned, p.wished, p.time
+                    long.links = p.links
                 end
                 remote[key] = nil
                 if BnetChars()[key] then BnetChars()[key] = nil; BnetChars()[longKey] = true end

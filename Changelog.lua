@@ -51,6 +51,21 @@ local WELCOME = {
 
 ns.Changelog = {
     {
+        version = "0.3.9",
+        enUS = {
+            "Sharing: your profile now includes the link of each profession you opened, so FindMyCrafter can show it as a clickable link that opens your recipe list. Open each profession window once to share it.",
+        },
+        frFR = {
+            "Partage : votre profil contient maintenant le lien de chaque métier que vous avez ouvert, pour que FindMyCrafter l'affiche en lien cliquable qui ouvre votre liste de recettes. Ouvrez une fois la fenêtre de chaque métier pour le partager.",
+        },
+        deDE = {
+            "Teilen: Dein Profil enthält jetzt den Link jedes Berufs, den du geöffnet hast, damit FindMyCrafter ihn als anklickbaren Link zu deiner Rezeptliste zeigen kann. Öffne jedes Berufsfenster einmal, um ihn zu teilen.",
+        },
+        esES = {
+            "Compartir: tu perfil incluye ahora el enlace de cada profesión que has abierto, para que FindMyCrafter lo muestre como un enlace que abre tu lista de recetas. Abre una vez la ventana de cada profesión para compartirlo.",
+        },
+    },
+    {
         version = "0.3.8.2",
         enUS = {
             "Same content as 0.3.8, published again so that CurseForge lists it for WoW Forever.",

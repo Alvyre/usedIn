@@ -120,4 +120,97 @@ for k, r in pairs(ns.byKey) do if r.prof == 197 and r ~= teach.r then UsedInDB.c
 e = ns.SendSuggestions("own")[1]
 check("after the scan it is no longer 'unsure'", e and e.unsure == false, e and e.reason)
 
+-- 8. Profession links: read from our own window, sent with the profile, received.
+local LINK_DATA = "trade:Player-1-0001:7411:333"
+local LINK_TEXT = string.format("|cffffd000|H%s|h[Enchantement]|h|r", LINK_DATA)
+local linkText = LINK_TEXT
+local openProf = 333
+C_TradeSkillUI.IsTradeSkillLinked = function() return false end
+C_TradeSkillUI.IsTradeSkillGuild = function() return false end
+C_TradeSkillUI.GetBaseProfessionInfo = function() return { professionID = openProf, skillLevel = 120 } end
+C_TradeSkillUI.GetAllRecipeIDs = function() return {} end
+C_TradeSkillUI.GetTradeSkillListLink = function() return linkText end
+local function OpenProfession(prof, text)
+  openProf, linkText = prof, text
+  FireEvent("TRADE_SKILL_SHOW"); Advance(1)
+end
+local meC = ns.CurrentChar()
+meC.links = nil
+OpenProfession(333, LINK_TEXT)
+local stored = meC.links and meC.links[333]
+check("own profession link stored", stored and stored.d == LINK_DATA and stored.l == "Enchantement",
+  stored and string.format("%s / %s", tostring(stored.d), tostring(stored.l)))
+OpenProfession(197, nil)
+check("no link stored when the game gives none", meC.links[197] == nil)
+C_TradeSkillUI.GetTradeSkillListLink = nil
+OpenProfession(197, nil)
+check("missing GetTradeSkillListLink: nothing stored, no error", meC.links[197] == nil and meC.links[333] ~= nil)
+C_TradeSkillUI.GetTradeSkillListLink = function() error("blocked") end
+OpenProfession(197, nil)
+check("GetTradeSkillListLink error: nothing stored", meC.links[197] == nil)
+C_TradeSkillUI.GetTradeSkillListLink = function() return linkText end
+local origSecret = issecretvalue
+issecretvalue = function() return true end
+OpenProfession(197, string.format("|cffffd000|H%s|h[Couture]|h|r", "trade:Player-1-0001:3908:197"))
+issecretvalue = origSecret
+check("secret link: nothing stored", meC.links[197] == nil)
+
+-- Label cleaning: escape codes and separators removed, 40 bytes cut on a UTF-8 boundary.
+check("label: separators replaced", ns.CleanLinkLabel("a;b,c|d") == "a b c d", ns.CleanLinkLabel("a;b,c|d"))
+local long = string.rep("a", 39) .. "éé"
+local cut = ns.CleanLinkLabel(long)
+check("label: cut on a UTF-8 boundary", cut == string.rep("a", 39), cut and #cut)
+check("label: empty refused", ns.CleanLinkLabel(" ;| ") == nil)
+check("data: escape code refused", ns.CleanLinkData("trade:x|Hitem:1") == nil)
+check("data: too long refused", ns.CleanLinkData("trade:" .. string.rep("a", 120)) == nil)
+
+-- Sending: L comes before E, with the profile's seq.
+local sent = {}
+local origSend = C_ChatInfo.SendAddonMessage
+C_ChatInfo.SendAddonMessage = function(prefix, text, channel, target) table.insert(sent, text) end
+FireEvent("CHAT_MSG_ADDON", "UsedIn", "Q", "GUILD", "Linker")
+Advance(60)
+C_ChatInfo.SendAddonMessage = origSend
+local seq, lIndex, eIndex, lMsg
+for i, text in ipairs(sent) do
+  if text:sub(1, 2) == "H;" then seq = text:match("^H;([^;]+);") end
+  if text:sub(1, 2) == "L;" then lIndex, lMsg = i, text end
+  if text:sub(1, 2) == "E;" then eIndex = i end
+end
+check("L sent before E", lIndex and eIndex and lIndex < eIndex, table.concat(sent, " / "))
+check("L message format", lMsg == string.format("L;%s;99;%s;Enchantement", tostring(seq), LINK_DATA), lMsg)
+check("L message under 255 bytes", lMsg and #lMsg < 255, lMsg and #lMsg)
+-- A profession the character no longer has: its link is neither sent nor kept.
+SKILLS[2].skillID = 171
+meC.scannedProfs[333] = nil   -- otherwise a profession read from its window is kept
+FireEvent("SKILL_LINES_CHANGED"); Advance(1)
+check("link dropped with the profession", meC.links[333] == nil)
+SKILLS[2].skillID = 333
+FireEvent("SKILL_LINES_CHANGED"); Advance(1)
+
+-- Receiving.
+local function Receive(sender, ...)
+  for _, text in ipairs({ ... }) do FireEvent("CHAT_MSG_ADDON", "UsedIn", text, "GUILD", sender) end
+end
+local PEER_DATA = "trade:Player-1-00000002:7411:333"
+Receive("Peer", "H;a1;1;MAGE;Alliance;99:96", string.format("L;a1;99;%s;Enchanting", PEER_DATA), "E;a1")
+local peer = UsedInDB.remote["Peer"]
+local pl = peer and peer.links and peer.links[333]
+check("H + L + E stores the link", pl and pl.d == PEER_DATA and pl.l == "Enchanting")
+Receive("Forger", "H;b2;1;MAGE;Alliance;99:96",
+  string.format("L;zz;99;%s;Enchanting", PEER_DATA),          -- wrong seq
+  string.format("L;b2;1;%s;Enchanting", PEER_DATA),            -- unknown skill
+  "L;b2;99;trade:Player-1-2:7411:333|Hitem:1;Enchanting",      -- escape code in data
+  string.format("L;b2;99;%s; ", PEER_DATA),                    -- empty label
+  "E;b2")
+local forger = UsedInDB.remote["Forger"]
+check("forged L messages ignored", forger and forger.links == nil, forger and forger.links and next(forger.links))
+Receive("Oldie", "H;c3;1;MAGE;Alliance;99:96", "R;c3;", "E;c3")
+local oldie = UsedInDB.remote["Oldie"]
+check("profile without L saved as before", oldie and oldie.links == nil and oldie.profs[333] == 330)
+-- Label with "|" in it: cleaned, not refused.
+Receive("Colors", "H;d4;1;MAGE;Alliance;99:96", string.format("L;d4;99;%s;|cffEnch|r", PEER_DATA), "E;d4")
+local cl = UsedInDB.remote["Colors"] and UsedInDB.remote["Colors"].links
+check("label escape codes cleaned", cl and cl[333] and not cl[333].l:find("|", 1, true), cl and cl[333] and cl[333].l)
+
 return table.concat(results, "\n") .. string.format("\n%d failed\n", failed)

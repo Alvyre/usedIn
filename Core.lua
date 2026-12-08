@@ -185,6 +185,10 @@ local function UpdateProfessions()
         end
     end
     c.profs = found
+    -- Profession links of professions the character no longer has: dropped.
+    for id in pairs(c.links or {}) do
+        if not found[id] then c.links[id] = nil end
+    end
 end
 
 function ns.ProfessionName(skillLine)
@@ -193,6 +197,49 @@ function ns.ProfessionName(skillLine)
         if ok and name and name ~= "" then return name end
     end
     return ns.ProfessionNames[skillLine] or string.format("#%d", skillLine)
+end
+
+-- Profession links ----------------------------------------------------------------
+
+-- Link data of a profession link ("trade:Player-1234-0ABCDEF0:7411:333"), from our
+-- own window or from another player. Nil if it isn't a plain trade link.
+function ns.CleanLinkData(d)
+    if type(d) ~= "string" or #d > 120 then return nil end
+    return d:match("^trade:[%w%-:]+$")
+end
+
+-- Label of a profession link ("Enchanting", in the sender's language): no "|"
+-- (escape codes), separators or control characters, at most 40 bytes cut on a
+-- UTF-8 boundary. Nil if nothing is left.
+local MAX_LABEL = 40
+function ns.CleanLinkLabel(l)
+    if type(l) ~= "string" then return nil end
+    l = l:gsub("[%c;,|]", " ")
+    if #l > MAX_LABEL then
+        local cut = MAX_LABEL
+        -- Step back while the next byte continues a multi-byte character.
+        while cut > 0 do
+            local b = l:byte(cut + 1)
+            if b < 0x80 or b >= 0xC0 then break end
+            cut = cut - 1
+        end
+        l = l:sub(1, cut)
+    end
+    l = l:match("^%s*(.-)%s*$")
+    if l == "" then return nil end
+    return l
+end
+
+-- Link of the profession window open on our own character, as the game builds it
+-- for chat: "|cffffd000|Htrade:Player-1234-0ABCDEF0:7411:333|h[Enchanting]|h|r".
+-- Returns the link data and the label, or nil.
+local function ReadProfessionLink()
+    if not C_TradeSkillUI.GetTradeSkillListLink then return nil end
+    local ok, text = pcall(C_TradeSkillUI.GetTradeSkillListLink)
+    if not ok or (issecretvalue and issecretvalue(text)) or type(text) ~= "string" then return nil end
+    local d = ns.CleanLinkData(text:match("|H(trade:[^|]+)|h"))
+    local l = ns.CleanLinkLabel(text:match("|h%[([^|]+)%]|h"))
+    if d and l then return d, l end
 end
 
 -- Read recipes when a profession window opens -----------------------------------
@@ -211,6 +258,12 @@ local function ScanOpenProfession()
     c.profs[prof] = (type(level) == "number" and level > 0) and level or c.profs[prof] or true
     c.scannedProfs = c.scannedProfs or {}
     c.scannedProfs[prof] = true
+    -- Shared with the profile, so that others can open our recipe list.
+    local linkData, linkLabel = ReadProfessionLink()
+    if linkData then
+        c.links = c.links or {}
+        c.links[prof] = { d = linkData, l = linkLabel }
+    end
 
     local basicType = Enum.CraftingReagentType and Enum.CraftingReagentType.Basic
     local count = 0
